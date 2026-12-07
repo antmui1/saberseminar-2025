@@ -1,6 +1,8 @@
 # Program guide
 
-The package has two commands. `train` fits nine models from two input datasets. `score` loads a completed training run and predicts outcomes for another dataset. The evaluation script compares those predictions with the recorded outcomes.
+The original study uses two commands. `train` fits nine models from two input datasets. `score` loads a completed training run and predicts outcomes for another dataset. The evaluation script compares those predictions with the recorded outcomes.
+
+The pitch-token study uses a separate training and scoring module. It tests earlier swing decisions, pitch trajectories, and tunneling distances. [Pitch-token commands and outputs](../reports/pitch-tokens/README.md#reproduce-the-comparison)
 
 ## Install and check the package
 

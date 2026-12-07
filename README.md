@@ -1,6 +1,6 @@
 # Considering Tunneling via Pitch-Specific Context
 
-Does the path of an earlier pitch help explain whether a batter swings at the next pitch? This study compares five models of swing decisions within a plate appearance. Four additional models estimate contact, called strikes, collision efficiency, and launch angle.
+Does the path of an earlier pitch help explain whether a batter swings at the next pitch? The original study compares five models of swing decisions within a plate appearance. Four additional models estimate contact, called strikes, collision efficiency, and launch angle. A follow-up models each pitch as a token and tests what the earlier trajectories contribute.
 
 Anthony Mui wrote the original research code from **June through August 2025**. He presented *Considering Tunneling via Pitch-Specific Context* at SaberSeminar on August 24, 2025. In December 2026, Mui used **Codex** to convert the research notebook into this Python repository. The package trains models, saves their parameters, scores another season, and produces reports.
 
@@ -19,6 +19,12 @@ LSTM stands for long short-term memory network. MLP stands for multilayer percep
 Lower log loss means the model assigned better probabilities to the recorded decisions. Higher ROC AUC means it ranked swings above takes more often.
 
 Both history models improved on the single-pitch model. Swing history also beat the tunneling model by **0.00269** in log loss. The 95% interval for that advantage was **0.00229 to 0.00307** across resampled games. These results support the predictive value of earlier pitches. Testing whether a different pitch sequence causes a swing requires a separate study. [Full study, count comparisons, and training curves](reports/full-study/README.md)
+
+## What the pitch-token model added
+
+The follow-up predicted swings on the same **558,809 pitches**. Each token represents one pitch. The current pitch can draw on every earlier eligible pitch in its plate appearance.
+
+With 2021–2023 history training, adding earlier trajectories reduced log loss from **0.4372 to 0.4344**. Adding explicit tunneling distances then increased loss slightly to **0.4348**. The best result came from the distance model with 2023-only history training at **0.4322 log loss** and **0.8792 ROC AUC**. All four fits used the same 2024 baseline and training budget. [Pitch-token results, example, and reproduction commands](reports/pitch-tokens/README.md)
 
 ## Run a small study
 
