@@ -9,10 +9,10 @@ from evaluate_study import SWING_MODELS, classification_metrics
 
 from saberseminar.pipeline import new_directory
 from saberseminar.pitch_features import PITCH_KEY
-from saberseminar.pitch_tokens import CONTEXT_VARIANTS
+from saberseminar.pitch_tokens import BASELINE_VARIANTS
 
 
-def evaluate(pooled_csv, control_csv, study_csv, output_dir):
+def matched_swing_scores(pooled_csv, control_csv, study_csv):
     pooled = pd.read_csv(pooled_csv).set_index(PITCH_KEY, verify_integrity=True)
     control = pd.read_csv(control_csv).set_index(PITCH_KEY, verify_integrity=True)
     study = pd.read_csv(
@@ -27,7 +27,7 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
     for frame in [pooled, control]:
         if not common.equals(frame.prior_pitches.reindex(study.index).gt(0)):
             raise ValueError("Eligible pitch histories differ across scoring files.")
-    scores = pooled.loc[study.index[common], list(CONTEXT_VARIANTS)].copy()
+    scores = pooled.loc[study.index[common], list(BASELINE_VARIANTS)].copy()
     scores["distance_control"] = control.distance.reindex(scores.index)
     for name, column in SWING_MODELS.items():
         key = name.lower().replace("-", "_").replace(" ", "_")
@@ -35,13 +35,13 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
     if not ((scores >= 0) & (scores <= 1)).all().all():
         raise ValueError("A model returned a missing or invalid probability.")
 
-    observed = study.loc[common, "swing"].to_numpy()
-    metrics = [
-        {"model": name, **classification_metrics(observed, scores[name].to_numpy())}
-        for name in scores
-    ]
+    return study.loc[common, "swing"], scores
+
+
+def paired_comparisons(observed, scores, pairs):
+    observed = np.asarray(observed)
     epsilon = np.finfo(np.float64).eps
-    probability = scores.clip(epsilon, 1 - epsilon)
+    probability = scores.astype(np.float64).clip(epsilon, 1 - epsilon)
     losses = -np.where(
         observed[:, None] == 1, np.log(probability), np.log1p(-probability)
     )
@@ -54,14 +54,7 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
     draws = rng.integers(0, len(counts), size=(1000, len(counts)), dtype=np.int32)
     sampled_counts = counts[draws].sum(axis=1)
     comparisons = []
-    for reference, candidate in [
-        ("decisions", "paths"),
-        ("paths", "distance"),
-        ("distance_control", "distance"),
-        ("swing_history_mlp", "distance"),
-        ("swing_history_mlp", "distance_control"),
-        ("single_pitch_lstm", "distance_control"),
-    ]:
+    for reference, candidate in pairs:
         gain = (loss_by_game[reference] - loss_by_game[candidate]).to_numpy()
         low, high = np.quantile(
             gain[draws].sum(axis=1) / sampled_counts, [0.025, 0.975]
@@ -77,9 +70,30 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
                 "pitches": len(scores),
             }
         )
+    return pd.DataFrame(comparisons)
+
+
+def evaluate(pooled_csv, control_csv, study_csv, output_dir):
+    observed, scores = matched_swing_scores(pooled_csv, control_csv, study_csv)
+    metrics = [
+        {"model": name, **classification_metrics(observed, scores[name])}
+        for name in scores
+    ]
+    comparisons = paired_comparisons(
+        observed,
+        scores,
+        [
+            ("decisions", "paths"),
+            ("paths", "distance"),
+            ("distance_control", "distance"),
+            ("swing_history_mlp", "distance"),
+            ("swing_history_mlp", "distance_control"),
+            ("single_pitch_lstm", "distance_control"),
+        ],
+    )
     with new_directory(output_dir) as out:
         pd.DataFrame(metrics).to_csv(out / "metrics.csv", index=False)
-        pd.DataFrame(comparisons).to_csv(out / "comparisons.csv", index=False)
+        comparisons.to_csv(out / "comparisons.csv", index=False)
 
 
 if __name__ == "__main__":

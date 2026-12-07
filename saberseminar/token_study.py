@@ -16,7 +16,7 @@ from .pipeline import load_pitches, new_directory
 from .pitch_features import PITCH_KEY, pitch_trajectories
 from .pitch_models import PitchLSTM
 from .pitch_tokens import (
-    CONTEXT_VARIANTS,
+    BASELINE_VARIANTS,
     VARIANTS,
     PitchTokenAttention,
     TokenBatches,
@@ -128,10 +128,10 @@ def train(args, device):
             "sources": {},
             "models": {},
         }
-        if any(v in CONTEXT_VARIANTS for v in args.variants):
+        if any(v in BASELINE_VARIANTS for v in args.variants):
             if args.baseline_run is None:
                 raise ValueError(
-                    "Supply --baseline-run when training contextual tokens."
+                    "Supply --baseline-run for decisions, paths or distance."
                 )
             checkpoint = out / "swing.pth"
             shutil.copyfile(args.baseline_run / "swing.pth", checkpoint)
@@ -174,11 +174,20 @@ def train(args, device):
         )
 
 
+def checkpoint_probabilities(run_dir, variant, data, rows, batch_size):
+    model = PitchTokenAttention(variant).to(data.device)
+    weights = torch.load(
+        run_dir / f"{variant}.pth", map_location=data.device, weights_only=True
+    )
+    model.load_state_dict(weights)
+    return predict_rows(model, data, rows, variant, batch_size).sigmoid().numpy()
+
+
 def score(args, device):
     manifest = json.loads((args.run_dir / "run.json").read_text())
     with new_directory(args.output_dir) as out:
         baseline = None
-        if any(v in CONTEXT_VARIANTS for v in manifest["models"]):
+        if any(v in BASELINE_VARIANTS for v in manifest["models"]):
             baseline = load_baseline(args.run_dir / "swing.pth", device)
         keys, season, source = season_inputs(
             args.year, args.input_dir, baseline, scoring=True
@@ -188,13 +197,9 @@ def score(args, device):
         keys["swing"] = season.swings.astype(int)
         rows = np.arange(len(keys))
         for name in manifest["models"]:
-            model = PitchTokenAttention(name).to(device)
-            weights = torch.load(
-                args.run_dir / f"{name}.pth", map_location=device, weights_only=True
+            keys[name] = checkpoint_probabilities(
+                args.run_dir, name, data, rows, manifest["batch_size"]
             )
-            model.load_state_dict(weights)
-            logits = predict_rows(model, data, rows, name, manifest["batch_size"])
-            keys[name] = logits.sigmoid().numpy()
         keys.to_csv(out / "swing.csv.gz", index=False)
         (out / "scoring.json").write_text(
             json.dumps({"input": source, "training": manifest}, indent=2) + "\n",
@@ -207,13 +212,13 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     training = commands.add_parser("train")
     training.add_argument(
-        "--baseline-run", type=Path, help="Required for contextual token variants."
+        "--baseline-run", type=Path, help="Required for decisions, paths and distance."
     )
     training.add_argument("--validation-year", type=int, default=2023)
     training.add_argument("--earlier-years", type=int, nargs="*", default=[2021, 2022])
     training.add_argument("--updates", type=int, default=6144)
     training.add_argument(
-        "--variants", choices=VARIANTS, nargs="+", default=CONTEXT_VARIANTS
+        "--variants", choices=VARIANTS, nargs="+", default=BASELINE_VARIANTS
     )
     training.add_argument("--batch-size", type=int, default=1024)
     scoring = commands.add_parser("score")

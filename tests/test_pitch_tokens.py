@@ -9,7 +9,7 @@ from scipy.integrate import trapezoid
 from saberseminar.pitch_features import pitch_trajectories, prepare_pitches
 from saberseminar.pitch_models import PitchLSTM
 from saberseminar.pitch_tokens import (
-    CONTEXT_VARIANTS,
+    BASELINE_VARIANTS,
     CONTEXT_WIDTH,
     PATH_WIDTH,
     VARIANTS,
@@ -49,7 +49,7 @@ def test_complete_prefix_and_feature_ablation(raw_pitches):
     torch.testing.assert_close(distance[:1], changed)
     single, mask = data.inputs(np.array([19]), "distance")
     model = PitchTokenAttention().eval()
-    for variant in CONTEXT_VARIANTS:
+    for variant in BASELINE_VARIANTS:
         padded, padded_mask = data.inputs(rows, variant)
         torch.testing.assert_close(model(single, mask), model(padded, padded_mask)[1:2])
 
@@ -63,8 +63,31 @@ def test_trajectory_only_contains_current_and_earlier_paths(raw_pitches):
     tokens, valid = data.inputs(rows, "trajectory_only")
     assert tokens.shape == (3, 5, PATH_WIDTH)
     assert valid.sum(1).tolist() == [1, 5, 1]
-    torch.testing.assert_close(tokens[1], data.features[[4, 3, 2, 1, 0]])
-    torch.testing.assert_close(tokens[2, 0], data.features[6])
+    torch.testing.assert_close(tokens[1], data.features[[4, 3, 2, 1, 0], -PATH_WIDTH:])
+    torch.testing.assert_close(tokens[2, 0], data.features[6, -PATH_WIDTH:])
+    context, _ = data.inputs(rows, "trajectory_context")
+    torch.testing.assert_close(context[:, :, 3:-1], tokens)
+    torch.testing.assert_close(context[1, 1:, -1], data.swings[[3, 2, 1, 0]])
+    assert not context[:, 0, -1].any()
+    with_baseline = TokenBatches(
+        [encode_pitches(pitches, paths, PitchLSTM(classifier=True))], "cpu"
+    )
+    torch.testing.assert_close(
+        with_baseline.inputs(rows, "trajectory_context")[0], context
+    )
+    stance_and_count = pitches.iloc[rows]
+    np.testing.assert_allclose(
+        context[:, 0, :3],
+        np.column_stack(
+            (
+                stance_and_count.stand.eq("L"),
+                stance_and_count.balls / 3,
+                stance_and_count.strikes / 2,
+            )
+        ),
+    )
+    data.swings[4:] = 1 - data.swings[4:]
+    torch.testing.assert_close(data.inputs(rows, "trajectory_context")[0], context)
     changed = pitches.assign(swing=1 - pitches.swing, balls=3, strikes=2, stand="L")
     altered_paths = paths.copy()
     altered_paths[5] += 10  # Future pitch for row 4, different appearance for row 6.
@@ -112,12 +135,9 @@ def test_train_and_reload_token_models(raw_pitches, tmp_path):
     assert all(scored[name].between(0, 1).all() for name in fits)
 
     args.run_dir, args.output_dir = tmp_path / "pure", tmp_path / "pure_scores"
-    args.variants, args.baseline_run = ["trajectory_only"], None
+    args.variants, args.baseline_run = ["trajectory_only", "trajectory_context"], None
     train(args, torch.device("cpu"))
     score(args, torch.device("cpu"))
     assert not (args.run_dir / "swing.pth").exists()
-    assert (
-        pd.read_csv(args.output_dir / "swing.csv.gz")
-        .trajectory_only.between(0, 1)
-        .all()
-    )
+    for name in args.variants:
+        assert pd.read_csv(args.output_dir / "swing.csv.gz")[name].between(0, 1).all()
