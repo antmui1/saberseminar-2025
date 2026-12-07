@@ -49,9 +49,9 @@ On these 2026 pitches, the extended model recognized 3,777 more takes and missed
 Start with the original fits and the same Statcast snapshots. Run these commands from the repository root. [Original training instructions](../README.md#reproduce-the-runs)
 
 ```sh
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/double-updates/trajectory-context-2021-2023 --variants trajectory_context --updates 12288
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/double-updates/trajectory-context-2023 --variants trajectory_context --updates 12288 --earlier-years
-python scripts/evaluate_trajectories.py --longer-runs-dir runs/double-updates --output-dir results/trajectory-double-updates
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/double-updates/trajectory-context-2021-2023 --variants trajectory_context --updates 12288
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/double-updates/trajectory-context-2023 --variants trajectory_context --updates 12288 --earlier-years
+saberseminar-evaluate-trajectories --longer-runs-dir runs/double-updates --output-dir results/trajectory-double-updates
 ```
 
 The evaluator saves season-level pitch predictions, metrics, comparisons, and a receipt with checkpoint and input hashes. In the comparison table, `log_loss_gain` equals reference loss minus candidate loss. The `_longer` suffix identifies the extended checkpoint.

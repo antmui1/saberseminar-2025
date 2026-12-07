@@ -72,7 +72,7 @@ The 95% intervals use one cluster per pitcher-game, a finite-game variance corre
 Use the original scoring outputs, the 2021–2023 token scores, and the trajectory plateau evaluation. Keep the matching Statcast snapshots for 2024 through 2026. Run the command from the repository root. [Original scoring](../full-study/README.md) · [2026 scoring](../2026/README.md) · [Trajectory scoring](../trajectory-tokens/epoch-plateau/README.md)
 
 ```sh
-python -m scripts.rank_tunneling --output-dir results/pitcher-tunneling
+saberseminar-rank-pitchers --output-dir results/pitcher-tunneling
 ```
 
-The command writes the leaderboard, count coefficients, and validation table. Use `--min-pitches` and `--min-games` to change the qualification limits. In the leaderboard, `low_95` and `high_95` refer to the observed total. [Scoring code](../../scripts/rank_tunneling.py)
+The command writes the leaderboard, count coefficients, and validation table. Use `--min-pitches` and `--min-games` to change the qualification limits. In the leaderboard, `low_95` and `high_95` refer to the observed total. [Scoring code](../../saberseminar/evaluation/pitchers.py)

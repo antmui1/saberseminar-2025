@@ -1,8 +1,19 @@
 # Program guide
 
-The original study uses two commands. `train` fits nine models from two input datasets. `score` loads a completed training run and predicts outcomes for another dataset. The evaluation script compares those predictions with the recorded outcomes.
+The original study uses two commands. `train` fits nine models from two input datasets. `score` loads a completed training run and predicts outcomes for another dataset. The `saberseminar-evaluate` command compares those predictions with the recorded outcomes.
 
-The pitch-token study uses a separate training and scoring module. It tests earlier swing decisions, pitch trajectories, and tunneling distances. [Pitch-token commands and outputs](../reports/pitch-tokens/README.md#reproduce-the-comparison)
+## Installed commands
+
+| Command | Purpose |
+| --- | --- |
+| `saberseminar train`, `saberseminar score` | Fit and score the nine notebook-derived models. |
+| `saberseminar-evaluate` | Evaluate a scored season from the nine-model pipeline. |
+| `saberseminar-tokens train`, `saberseminar-tokens score` | Fit and score the follow-up pitch-token models. |
+| `saberseminar-evaluate-tokens` | Compare earlier pitch decisions, paths, and distance inputs. |
+| `saberseminar-evaluate-trajectories` | Compare trajectory-token runs across seasons and evaluation populations. |
+| `saberseminar-rank-pitchers` | Rank pitchers by probability-weighted chase and strike-take gain. |
+
+Use `--help` on any command for its arguments. Relative paths start in your working directory. The report examples use paths relative to the repository root. [Pitch-token examples](../reports/pitch-tokens/README.md#reproduce-the-comparison) · [Research and code history](provenance.md)
 
 ## Install and check the package
 
@@ -84,10 +95,10 @@ The program computes one trajectory per eligible pitch. It scores current pitche
 
 ## Evaluate
 
-Run the evaluation script from the repository root after scoring.
+Run the evaluation command after scoring.
 
 ```sh
-python scripts/evaluate_study.py results/study/scored_pitches.csv results/study/evaluation
+saberseminar-evaluate results/study/scored_pitches.csv results/study/evaluation
 ```
 
 The first argument is the scored CSV. The second argument is the destination for evaluation files. The script creates that directory if necessary. It replaces its own named output files when you repeat the command.
@@ -121,7 +132,7 @@ Training and scoring write temporary results before they publish the completed d
 | [Study setup](../saberseminar/study.py) | Selects target populations, builds datasets, fits the forest, and assigns predictions. |
 | [Training loop](../saberseminar/training.py) | Creates splits, trains batches, measures validation performance, and selects weights. |
 | [Scoring reports](../saberseminar/reports.py) | Calculates pitch effects, pitcher summaries, correlations, and the scatterplot. |
-| [Evaluation script](../scripts/evaluate_study.py) | Creates held-out comparisons, game-level intervals, count tables, and calibration files. |
+| [Evaluation script](../saberseminar/evaluation/study.py) | Creates held-out comparisons, game-level intervals, count tables, and calibration files. |
 
 ## Run the tests
 

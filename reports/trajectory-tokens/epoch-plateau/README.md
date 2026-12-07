@@ -48,8 +48,8 @@ The metrics table includes all eligible pitches, first pitches, and pitches with
 Use the training inputs and saved benchmarks from the earlier comparison. The first command trains the pooled model and saves both checkpoints. The second evaluates them on the established populations. [Earlier training runs](../longer-training/README.md)
 
 ```sh
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/plateau/trajectory-context-2021-2023 --variants trajectory_context --epochs 20 --until-marginal
-python scripts/evaluate_trajectories.py --longer-runs-dir runs/double-updates --pooled-plateau-run runs/plateau/trajectory-context-2021-2023 --output-dir results/trajectory-plateau
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/plateau/trajectory-context-2021-2023 --variants trajectory_context --epochs 20 --until-marginal
+saberseminar-evaluate-trajectories --longer-runs-dir runs/double-updates --pooled-plateau-run runs/plateau/trajectory-context-2021-2023 --output-dir results/trajectory-plateau
 ```
 
 For a fixed 20-epoch budget, omit `--until-marginal`. In the adaptive run, the parent training directory contains the validation-selected weights. Its `epoch-20` subdirectory contains the exact 20-epoch weights and a scoring manifest. Either directory works with the standard token scoring command.

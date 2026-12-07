@@ -69,10 +69,10 @@ Use the three saved training directories from the original and token studies. Ru
 
 ```sh
 python -m saberseminar score --run-dir runs/full-study --csv runs/statcast-inputs/statcast-2026.csv.gz --output-dir results/2026/full-study
-python -m saberseminar.token_study score --run-dir runs/tokens-2021-2023 --input-dir runs/statcast-inputs --year 2026 --output-dir results/2026/tokens-2021-2023
-python -m saberseminar.token_study score --run-dir runs/tokens-2023 --input-dir runs/statcast-inputs --year 2026 --output-dir results/2026/tokens-2023
-python scripts/evaluate_study.py results/2026/full-study/scored_pitches.csv results/2026/full-study/evaluation
-python scripts/evaluate_tokens.py results/2026/tokens-2021-2023/swing.csv.gz results/2026/tokens-2023/swing.csv.gz results/2026/full-study/scored_pitches.csv results/2026/swing-comparison
+saberseminar-tokens score --run-dir runs/tokens-2021-2023 --input-dir runs/statcast-inputs --year 2026 --output-dir results/2026/tokens-2021-2023
+saberseminar-tokens score --run-dir runs/tokens-2023 --input-dir runs/statcast-inputs --year 2026 --output-dir results/2026/tokens-2023
+saberseminar-evaluate results/2026/full-study/scored_pitches.csv results/2026/full-study/evaluation
+saberseminar-evaluate-tokens results/2026/tokens-2021-2023/swing.csv.gz results/2026/tokens-2023/swing.csv.gz results/2026/full-study/scored_pitches.csv results/2026/swing-comparison
 ```
 
 To download data, replace the first command's CSV option with `--dates 2026-01-01 2026-12-31`. Omit `--input-dir` from the two token commands. The study's pybaseball season window covers March 15 through November 15. Updated Statcast records can change later results.

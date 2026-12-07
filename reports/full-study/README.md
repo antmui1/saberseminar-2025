@@ -135,7 +135,7 @@ This run used Python 3.12.10 and PyTorch 2.6.0+cu126 on an NVIDIA RTX 2000 Ada G
 3. Evaluate the scored pitches.
 
    ```sh
-   python scripts/evaluate_study.py results/full-study/scored_pitches.csv results/full-study/evaluation
+   saberseminar-evaluate results/full-study/scored_pitches.csv results/full-study/evaluation
    ```
 
 For the original local snapshot, use the two training CSV options and the scoring CSV option. The files are `statcast-2024.csv.gz`, `statcast-2023.csv.gz`, and `statcast-2025.csv.gz` under `runs/statcast-inputs/`. Use fresh training and scoring destinations. Later downloads can contain source revisions. [Command options](../../docs/program-guide.md)

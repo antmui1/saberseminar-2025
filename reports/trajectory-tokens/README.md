@@ -58,17 +58,17 @@ The pooled models train on 2,096,001 pitches. The 2023-only models train on 603,
 Run these commands from the repository root with the existing Statcast snapshots and benchmark scores. Use new output directories for repeat runs.
 
 ```sh
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/trajectory-context-2021-2023 --variants trajectory_context
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/trajectory-context-2023 --variants trajectory_context --earlier-years
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/trajectory-only-2021-2023 --variants trajectory_only
-python -m saberseminar.token_study train --input-dir runs/statcast-inputs --run-dir runs/trajectory-only-2023 --variants trajectory_only --earlier-years
-python scripts/evaluate_trajectories.py --output-dir results/trajectory-tokens
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/trajectory-context-2021-2023 --variants trajectory_context
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/trajectory-context-2023 --variants trajectory_context --earlier-years
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/trajectory-only-2021-2023 --variants trajectory_only
+saberseminar-tokens train --input-dir runs/statcast-inputs --run-dir runs/trajectory-only-2023 --variants trajectory_only --earlier-years
+saberseminar-evaluate-trajectories --output-dir results/trajectory-tokens
 ```
 
 For a single scoring season, use the standard token scoring command with either new training directory.
 
 ```sh
-python -m saberseminar.token_study score --run-dir runs/trajectory-context-2021-2023 --input-dir runs/statcast-inputs --year 2026 --output-dir results/example-trajectory-2026
+saberseminar-tokens score --run-dir runs/trajectory-context-2021-2023 --input-dir runs/statcast-inputs --year 2026 --output-dir results/example-trajectory-2026
 ```
 
-The evaluator writes one compressed pitch-level file per year and the aggregate tables linked above. The receipt records the selected updates, checkpoint hashes, input hashes, and row counts. [Run receipt](receipt.json) · [Evaluation code](../../scripts/evaluate_trajectories.py) · [Benchmark runs](../pitch-tokens/README.md)
+The evaluator writes one compressed pitch-level file per year and the aggregate tables linked above. The receipt records the selected updates, checkpoint hashes, input hashes, and row counts. [Run receipt](receipt.json) · [Evaluation code](../../saberseminar/evaluation/trajectories.py) · [Benchmark runs](../pitch-tokens/README.md)

@@ -63,26 +63,26 @@ Install the package from the repository root. Complete the original full-study t
 1. Train the three pooled variants.
 
    ```sh
-   python -m saberseminar.token_study train --baseline-run runs/full-study --run-dir runs/tokens-2021-2023
+   saberseminar-tokens train --baseline-run runs/full-study --run-dir runs/tokens-2021-2023
    ```
 
 2. Train the distance variant using only the 2023 history sample.
 
    ```sh
-   python -m saberseminar.token_study train --baseline-run runs/full-study --run-dir runs/tokens-2023 --variants distance --earlier-years
+   saberseminar-tokens train --baseline-run runs/full-study --run-dir runs/tokens-2023 --variants distance --earlier-years
    ```
 
 3. Score 2025 with each training run.
 
    ```sh
-   python -m saberseminar.token_study score --run-dir runs/tokens-2021-2023 --output-dir results/tokens-2021-2023
-   python -m saberseminar.token_study score --run-dir runs/tokens-2023 --output-dir results/tokens-2023
+   saberseminar-tokens score --run-dir runs/tokens-2021-2023 --output-dir results/tokens-2021-2023
+   saberseminar-tokens score --run-dir runs/tokens-2023 --output-dir results/tokens-2023
    ```
 
 4. Compare the predictions.
 
    ```sh
-   python scripts/evaluate_tokens.py results/tokens-2021-2023/swing.csv.gz results/tokens-2023/swing.csv.gz results/full-study/scored_pitches.csv results/token-comparison
+   saberseminar-evaluate-tokens results/tokens-2021-2023/swing.csv.gz results/tokens-2023/swing.csv.gz results/full-study/scored_pitches.csv results/token-comparison
    ```
 
 By default, training and scoring download Statcast data. For local data, append `--input-dir runs/statcast-inputs` to each token training or scoring command. The directory must contain `statcast-YEAR.csv.gz` for each requested season. The published runs used local snapshots. Statcast can revise past records.
@@ -91,4 +91,4 @@ Use `--validation-year` to select the split season. Use `--earlier-years` to sup
 
 Each training directory contains a copy of the baseline, one checkpoint per variant, validation losses, and a JSON manifest. The manifest records the input hashes, split, seed, budget, selected updates, and baseline source. Each scoring directory contains `scoring.json` and `swing.csv.gz`. The CSV contains the three pitch keys, earlier pitch count, observed swing, and one probability per fitted variant.
 
-The evaluation script checks pitch keys, outcomes, and history eligibility across all three inputs. It writes model metrics and paired differences. A positive `log_loss_gain` means the candidate had lower loss than its reference. [Evaluation code](../../scripts/evaluate_tokens.py)
+The evaluation script checks pitch keys, outcomes, and history eligibility across all three inputs. It writes model metrics and paired differences. A positive `log_loss_gain` means the candidate had lower loss than its reference. [Evaluation code](../../saberseminar/evaluation/tokens.py)
