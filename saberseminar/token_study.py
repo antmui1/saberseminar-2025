@@ -15,7 +15,13 @@ from torch.nn import functional as F
 from .pipeline import load_pitches, new_directory
 from .pitch_features import PITCH_KEY, pitch_trajectories
 from .pitch_models import PitchLSTM
-from .pitch_tokens import VARIANTS, PitchTokenAttention, TokenBatches, encode_pitches
+from .pitch_tokens import (
+    CONTEXT_VARIANTS,
+    VARIANTS,
+    PitchTokenAttention,
+    TokenBatches,
+    encode_pitches,
+)
 
 
 def load_baseline(checkpoint, device):
@@ -64,7 +70,7 @@ def predict_rows(model, data, rows, variant, batch_size):
 
 def fit_one(variant, data, train, val, out, updates, batch_size):
     torch.manual_seed(42)
-    model = PitchTokenAttention().to(data.device)
+    model = PitchTokenAttention(variant).to(data.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.0001)
     batches = shuffled_batches(train, batch_size, np.random.default_rng(42))
     best = float("inf")
@@ -110,12 +116,8 @@ def train(args, device):
     if min(args.updates, args.batch_size) < 1:
         raise ValueError("The update count and batch size must be positive.")
     with new_directory(args.run_dir) as out:
-        checkpoint = out / "swing.pth"
-        shutil.copyfile(args.baseline_run / "swing.pth", checkpoint)
-        baseline = load_baseline(checkpoint, device)
+        baseline = None
         manifest = {
-            "baseline_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
-            "baseline_run": json.loads((args.baseline_run / "run.json").read_text()),
             "validation_year": args.validation_year,
             "earlier_years": earlier,
             "updates": args.updates,
@@ -126,6 +128,20 @@ def train(args, device):
             "sources": {},
             "models": {},
         }
+        if any(v in CONTEXT_VARIANTS for v in args.variants):
+            if args.baseline_run is None:
+                raise ValueError(
+                    "Supply --baseline-run when training contextual tokens."
+                )
+            checkpoint = out / "swing.pth"
+            shutil.copyfile(args.baseline_run / "swing.pth", checkpoint)
+            baseline = load_baseline(checkpoint, device)
+            manifest["baseline_sha256"] = hashlib.sha256(
+                checkpoint.read_bytes()
+            ).hexdigest()
+            manifest["baseline_run"] = json.loads(
+                (args.baseline_run / "run.json").read_text()
+            )
         seasons = []
         for year in [args.validation_year, *earlier]:
             keys, season, source = season_inputs(year, args.input_dir, baseline)
@@ -161,7 +177,9 @@ def train(args, device):
 def score(args, device):
     manifest = json.loads((args.run_dir / "run.json").read_text())
     with new_directory(args.output_dir) as out:
-        baseline = load_baseline(args.run_dir / "swing.pth", device)
+        baseline = None
+        if any(v in CONTEXT_VARIANTS for v in manifest["models"]):
+            baseline = load_baseline(args.run_dir / "swing.pth", device)
         keys, season, source = season_inputs(
             args.year, args.input_dir, baseline, scoring=True
         )
@@ -169,8 +187,8 @@ def score(args, device):
         keys["prior_pitches"] = season.prior_counts
         keys["swing"] = season.swings.astype(int)
         rows = np.arange(len(keys))
-        model = PitchTokenAttention().to(device)
         for name in manifest["models"]:
+            model = PitchTokenAttention(name).to(device)
             weights = torch.load(
                 args.run_dir / f"{name}.pth", map_location=device, weights_only=True
             )
@@ -188,11 +206,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     training = commands.add_parser("train")
-    training.add_argument("--baseline-run", type=Path, required=True)
+    training.add_argument(
+        "--baseline-run", type=Path, help="Required for contextual token variants."
+    )
     training.add_argument("--validation-year", type=int, default=2023)
     training.add_argument("--earlier-years", type=int, nargs="*", default=[2021, 2022])
     training.add_argument("--updates", type=int, default=6144)
-    training.add_argument("--variants", choices=VARIANTS, nargs="+", default=VARIANTS)
+    training.add_argument(
+        "--variants", choices=VARIANTS, nargs="+", default=CONTEXT_VARIANTS
+    )
     training.add_argument("--batch-size", type=int, default=1024)
     scoring = commands.add_parser("score")
     scoring.add_argument("--year", type=int, default=2025)

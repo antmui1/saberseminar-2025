@@ -9,7 +9,7 @@ from evaluate_study import SWING_MODELS, classification_metrics
 
 from saberseminar.pipeline import new_directory
 from saberseminar.pitch_features import PITCH_KEY
-from saberseminar.pitch_tokens import VARIANTS
+from saberseminar.pitch_tokens import CONTEXT_VARIANTS
 
 
 def evaluate(pooled_csv, control_csv, study_csv, output_dir):
@@ -27,7 +27,7 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
     for frame in [pooled, control]:
         if not common.equals(frame.prior_pitches.reindex(study.index).gt(0)):
             raise ValueError("Eligible pitch histories differ across scoring files.")
-    scores = pooled.loc[study.index[common], list(VARIANTS)].copy()
+    scores = pooled.loc[study.index[common], list(CONTEXT_VARIANTS)].copy()
     scores["distance_control"] = control.distance.reindex(scores.index)
     for name, column in SWING_MODELS.items():
         key = name.lower().replace("-", "_").replace(" ", "_")
