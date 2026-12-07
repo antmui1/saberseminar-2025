@@ -87,26 +87,26 @@ def fit_count_baseline(snapshot, run_dir, manifest, device):
 
 
 def decision_scores(pitches):
-    """A swing helps on a likely ball. A take helps on a likely strike."""
-    likely_strike = pitches[STRIKE].gt(0.5)
+    """Weight chases by P(ball if taken) and strike takes by P(strike if taken)."""
+    strike = pitches[STRIKE]
+    ball = 1 - strike
     baseline = expit(pitches.intercept + pitches.slope * pitch_logit(pitches[LSTM]))
-    direction = np.where(likely_strike, -1, 1)
-    excess = direction * (pitches.swing - baseline)
+    direction = ball - strike
+    observed_delta = pitches.swing - baseline
     swing_delta = pitches[TOKEN] - pitches[LSTM]
     return pitches.assign(
         baseline=baseline,
-        likely_strike=likely_strike,
-        favorable=np.where(likely_strike, 1 - pitches.swing, pitches.swing),
-        expected=np.where(likely_strike, 1 - baseline, baseline),
+        favorable=ball * pitches.swing + strike * (1 - pitches.swing),
+        expected=ball * baseline + strike * (1 - baseline),
         swing_delta=swing_delta,
         predicted_gain=direction * swing_delta,
-        predicted_chase_gain=swing_delta.where(~likely_strike, 0),
-        predicted_take_gain=(-swing_delta).where(likely_strike, 0),
-        observed_excess=excess,
+        predicted_chase_gain=ball * swing_delta,
+        predicted_take_gain=-strike * swing_delta,
+        observed_excess=direction * observed_delta,
         sequence_excess=direction * (pitches[TOKEN] - baseline),
         path_excess=direction * (pitches.paths - pitches.decisions),
-        chase_excess=excess.where(~likely_strike, 0),
-        take_excess=excess.where(likely_strike, 0),
+        chase_excess=ball * observed_delta,
+        take_excess=-strike * observed_delta,
     )
 
 
@@ -121,7 +121,7 @@ def rank_pitchers(scores, min_pitches, min_games):
         token_minus_lstm_per_100=("predicted_gain", "mean"),
         predicted_chases_per_100=("predicted_chase_gain", "mean"),
         predicted_strike_takes_per_100=("predicted_take_gain", "mean"),
-        likely_strikes=("likely_strike", "sum"),
+        expected_strikes=(STRIKE, "sum"),
         favorable_decisions=("favorable", "sum"),
         expected_decisions=("expected", "sum"),
         observed_per_100=("observed_excess", "mean"),
@@ -143,7 +143,7 @@ def rank_pitchers(scores, min_pitches, min_games):
     margin = t.ppf(0.975, games - 1) * se
     totals["low_95"] = totals.observed_per_100 - margin
     totals["high_95"] = totals.observed_per_100 + margin
-    totals["likely_balls"] = totals.pitches - totals.likely_strikes
+    totals["expected_balls"] = totals.pitches - totals.expected_strikes
     totals = totals.loc[
         totals.pitches.ge(min_pitches) & totals.games.ge(min_games)
     ].copy()
@@ -161,6 +161,9 @@ def rank_pitchers(scores, min_pitches, min_games):
         "high_95",
     ]
     totals[cols] *= 100
+    totals["chase_rank"] = totals.predicted_chases_per_100.rank(
+        method="min", ascending=False
+    ).astype(int)
     totals["swing_delta_rank"] = totals.swing_delta_pp.rank(
         method="min", ascending=False
     ).astype(int)
