@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scripts.evaluate_study import classification_metrics
+from saberseminar.evaluation.study import classification_metrics
 
 
 def test_threshold_ties_and_confusion_counts():

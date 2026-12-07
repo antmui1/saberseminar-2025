@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from scripts.rank_tunneling import (
+from saberseminar.evaluation.pitchers import (
     LSTM,
     STRIKE,
     TOKEN,

@@ -20,9 +20,14 @@ dependencies = [
 
 [project.scripts]
 saberseminar = "saberseminar.__main__:main"
+saberseminar-tokens = "saberseminar.token_study:main"
+saberseminar-evaluate = "saberseminar.evaluation.study:main"
+saberseminar-evaluate-tokens = "saberseminar.evaluation.tokens:main"
+saberseminar-evaluate-trajectories = "saberseminar.evaluation.trajectories:main"
+saberseminar-rank-pitchers = "saberseminar.evaluation.pitchers:main"
 
 [tool.setuptools]
-packages = ["saberseminar"]
+packages = ["saberseminar", "saberseminar.evaluation"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
