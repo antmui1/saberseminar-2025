@@ -73,4 +73,6 @@ The `grouped.csv` means use available values in each column. A group’s total p
 | `swing-calibration.png` | Calibration curves for bins with at least 100 predictions. The dashed diagonal represents perfect calibration. |
 | `other-outcomes.csv` | Binary metrics for contact and called strikes. Regression metrics cover collision efficiency and launch angle. |
 
+The evaluation scripts also report average precision, accuracy, balanced accuracy, sensitivity, specificity, precision, F1, and all four confusion counts. They classify a probability above 0.50 as positive. A probability of exactly 0.50 counts as negative. An empty cell denotes an undefined metric or a metric for a different target type.
+
 The published study also includes the selected training metrics, all epoch curves, and a receipt identifying its model code and data. [Report and downloadable tables](../reports/full-study/README.md)

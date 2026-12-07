@@ -29,7 +29,9 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
             raise ValueError("Eligible pitch histories differ across scoring files.")
     scores = pooled.loc[study.index[common], list(VARIANTS)].copy()
     scores["distance_control"] = control.distance.reindex(scores.index)
-    scores["swing_history_mlp"] = study.predicted_swing_prob_mlp.reindex(scores.index)
+    for name, column in SWING_MODELS.items():
+        key = name.lower().replace("-", "_").replace(" ", "_")
+        scores[key] = study.loc[scores.index, column]
     if not ((scores >= 0) & (scores <= 1)).all().all():
         raise ValueError("A model returned a missing or invalid probability.")
 
@@ -57,6 +59,8 @@ def evaluate(pooled_csv, control_csv, study_csv, output_dir):
         ("paths", "distance"),
         ("distance_control", "distance"),
         ("swing_history_mlp", "distance"),
+        ("swing_history_mlp", "distance_control"),
+        ("single_pitch_lstm", "distance_control"),
     ]:
         gain = (loss_by_game[reference] - loss_by_game[candidate]).to_numpy()
         low, high = np.quantile(

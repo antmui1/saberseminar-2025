@@ -7,7 +7,9 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 from sklearn.metrics import (
+    average_precision_score,
     brier_score_loss,
+    confusion_matrix,
     log_loss,
     mean_absolute_error,
     r2_score,
@@ -26,13 +28,39 @@ SWING_MODELS = {
 
 
 def classification_metrics(observed, scores):
+    observed = np.asarray(observed)
+    scores = np.asarray(scores, dtype=np.float64)
+    if not np.isin(observed, [0, 1]).all() or not ((0 <= scores) & (scores <= 1)).all():
+        raise ValueError("Expected binary outcomes and finite probabilities in [0, 1].")
+    threshold = 0.5
+    tn, fp, fn, tp = confusion_matrix(
+        observed, scores > threshold, labels=[0, 1]
+    ).ravel()
+    sensitivity = tp / (tp + fn) if tp + fn else np.nan
+    specificity = tn / (tn + fp) if tn + fp else np.nan
     return {
         "n": len(observed),
         "observed_rate": observed.mean(),
         "mean_prediction": scores.mean(),
         "log_loss": log_loss(observed, scores, labels=[0, 1]),
         "brier": brier_score_loss(observed, scores),
-        "roc_auc": roc_auc_score(observed, scores),
+        "roc_auc": roc_auc_score(observed, scores)
+        if observed.min() != observed.max()
+        else np.nan,
+        "average_precision": average_precision_score(observed, scores)
+        if tp + fn
+        else np.nan,
+        "threshold": threshold,
+        "accuracy": (tp + tn) / len(observed),
+        "balanced_accuracy": (sensitivity + specificity) / 2,
+        "sensitivity": sensitivity,
+        "specificity": specificity,
+        "precision": tp / (tp + fp) if tp + fp else np.nan,
+        "f1": 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else np.nan,
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
     }
 
 
