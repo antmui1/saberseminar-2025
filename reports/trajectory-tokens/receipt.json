@@ -1,0 +1,58 @@
+{
+  "checkpoints": {
+    "trajectory_context_2021-2023": {
+      "training_pitches": 2096001,
+      "selected_update": 6144,
+      "updates": 6144,
+      "batch_size": 1024,
+      "sha256": "558c3169085dafffe160eb20d62971515e959819c04be2b83f47491de8c7429b"
+    },
+    "trajectory_context_2023": {
+      "training_pitches": 603377,
+      "selected_update": 4608,
+      "updates": 6144,
+      "batch_size": 1024,
+      "sha256": "b65a578f7f93ca66a69653a439e937b0578b1efb318c96f6a7ee30fb7738035a"
+    },
+    "trajectory_only_2021-2023": {
+      "training_pitches": 2096001,
+      "selected_update": 6144,
+      "updates": 6144,
+      "batch_size": 1024,
+      "sha256": "df7c07d3b9c423dcd3b1644b11d2d51344179e9a3923f3f26d060869c1d56e61"
+    },
+    "trajectory_only_2023": {
+      "training_pitches": 603377,
+      "selected_update": 6144,
+      "updates": 6144,
+      "batch_size": 1024,
+      "sha256": "b810dda4025134c76a82a98da9472ecd06cd92fd81b5ad3b5607af679ddc30d8"
+    }
+  },
+  "sources": {
+    "2023": {
+      "csv": "statcast-2023.csv.gz",
+      "raw_rows": 774038,
+      "eligible_rows": 754635,
+      "pitch_data_sha256": "53c516f703f867a85ec7a198c32629b87ff8fb5e0cd336e4c6fc11f93acda927"
+    },
+    "2024": {
+      "csv": "statcast-2024.csv.gz",
+      "raw_rows": 760249,
+      "eligible_rows": 741838,
+      "pitch_data_sha256": "0e4eee8b36a562afcb7715c228d5959cd1dbd5988f0ccad72bf8f01e7900179f"
+    },
+    "2025": {
+      "csv": "statcast-2025.csv.gz",
+      "raw_rows": 770795,
+      "eligible_rows": 752683,
+      "pitch_data_sha256": "a6897e34b7a0b5dd0e9e7725cc64bc97869f9ab7b6435c6e6c876fe233e5c537"
+    },
+    "2026": {
+      "csv": "statcast-2026.csv.gz",
+      "raw_rows": 766340,
+      "eligible_rows": 763262,
+      "pitch_data_sha256": "a54df3a7db8c729ce4735f628408567bf76d1d45225dc2b1d200ab2ad1f0466a"
+    }
+  }
+}

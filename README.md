@@ -30,6 +30,10 @@ The follow-up predicted swings on the same **558,809 pitches**. Each token repre
 
 With 2021–2023 history training, adding earlier trajectories reduced log loss from **0.4372 to 0.4344**. Adding explicit tunneling distances then increased loss slightly to **0.4348**. The best result came from the distance model with 2023-only history training at **0.4322 log loss** and **0.8792 ROC AUC**. All four fits used the same 2024 baseline and training budget. [Pitch-token results, example, and reproduction commands](reports/pitch-tokens/README.md)
 
+## Swing prediction from trajectory tokens alone or with observed context
+
+Each pitch, including the current pitch, supplies one trajectory token. The model can also read stance, pre-pitch count, and earlier swing decisions directly from those tokens. Training on 2021–2023 gave **0.4347 log loss in 2025** and **0.4400 in 2026** on pitches with history. Trajectories alone scored **0.4619** and **0.4707** on the same pitches. [Model inputs, all evaluation populations, and results by count](reports/trajectory-tokens/README.md)
+
 ## Run a small study
 
 Use Python 3.10 or later. Run these commands from the repository root in a virtual environment. The example downloads one day from each season and trains each neural model for one epoch.
