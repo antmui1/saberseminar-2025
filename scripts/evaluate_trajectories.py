@@ -27,15 +27,37 @@ def grouped_validation(rows, groups, fraction):
 def evaluate(args):
     fits = {}
     receipt = {"checkpoints": {}, "sources": {}}
-    for variant in ("trajectory_context", "trajectory_only"):
+    runs = [
+        ("trajectory_context", args.runs_dir, ""),
+        ("trajectory_only", args.runs_dir, ""),
+    ]
+    if args.longer_runs_dir:
+        runs.append(("trajectory_context", args.longer_runs_dir, "_longer"))
+    for variant, parent, suffix in runs:
         for years in ("2021-2023", "2023"):
-            folder = args.runs_dir / f"{variant.replace('_', '-')}-{years}"
+            folder = parent / f"{variant.replace('_', '-')}-{years}"
             manifest = json.loads((folder / "run.json").read_text())
             if manifest["validation_year"] != 2023 or manifest["earlier_years"] != (
                 [2021, 2022] if years == "2021-2023" else []
             ):
                 raise ValueError(f"Unexpected training seasons in {folder}.")
             name = f"{variant}_{years}"
+            if suffix:
+                original = fits[name][2]
+                if manifest["updates"] <= original["updates"] or any(
+                    manifest[key] != original[key]
+                    for key in (
+                        "batch_size",
+                        "seed",
+                        "sources",
+                        "validation_pitches",
+                        "validation_appearances",
+                    )
+                ):
+                    raise ValueError(
+                        f"Expected a larger update budget with matching data, batch size and seed in {folder}."
+                    )
+                name += suffix
             fits[name] = (folder, variant, manifest)
             receipt["checkpoints"][name] = {
                 **manifest["models"][variant],
@@ -145,6 +167,16 @@ def evaluate(args):
                 ("swing_history_mlp", "trajectory_context_2021-2023"),
                 ("single_pitch_lstm", "trajectory_context_2021-2023"),
             ]
+            if args.longer_runs_dir:
+                for years in ("2021-2023", "2023"):
+                    name = f"trajectory_context_{years}"
+                    pairs.append((name, name + "_longer"))
+                pairs.extend(
+                    [
+                        ("distance", "trajectory_context_2021-2023_longer"),
+                        ("distance_control", "trajectory_context_2023_longer"),
+                    ]
+                )
             comparisons.append(
                 paired_comparisons(observed, benchmark, pairs).assign(year=year)
             )
@@ -173,6 +205,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, default=Path("runs/statcast-inputs"))
     parser.add_argument("--runs-dir", type=Path, default=Path("runs"))
+    parser.add_argument(
+        "--longer-runs-dir",
+        type=Path,
+        help="Also compare longer fits of both trajectory-context models.",
+    )
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument(

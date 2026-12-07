@@ -34,6 +34,8 @@ With 2021–2023 history training, adding earlier trajectories reduced log loss 
 
 Each pitch, including the current pitch, supplies one trajectory token. The model can also read stance, pre-pitch count, and earlier swing decisions directly from those tokens. Training on 2021–2023 gave **0.4347 log loss in 2025** and **0.4400 in 2026** on pitches with history. Trajectories alone scored **0.4619** and **0.4707** on the same pitches. [Model inputs, all evaluation populations, and results by count](reports/trajectory-tokens/README.md)
 
+Doubling the pooled fit from three to six training passes improved log loss to **0.4302 in 2025** and **0.4321 in 2026**. On the 2026 comparison pitches, the longer fit also made **2,225 more correct predictions** at the same threshold. [Training curves and comparisons](reports/trajectory-tokens/longer-training/README.md)
+
 ## Run a small study
 
 Use Python 3.10 or later. Run these commands from the repository root in a virtual environment. The example downloads one day from each season and trains each neural model for one epoch.

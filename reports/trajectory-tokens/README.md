@@ -12,6 +12,8 @@ Four attention heads use the current token as their query. A feed-forward layer 
 
 ## Evaluation populations
 
+A follow-up doubled the training budget for the models with stance, count, and earlier decisions. The extended pooled model reached **0.43215 log loss** on the 2026 pitches with history. The table below records the original training budget. [Longer-training results](longer-training/README.md)
+
 The table shows the pooled 2021–2023 fit. For 2023, every row comes from the validation appearances used to select checkpoints. The 2024 table uses the original pitch-training eligibility and includes the two original swing-validation splits. The new models used 2024 only for evaluation. The 2025 and 2026 comparisons use the same pitch keys and outcomes as the earlier reports.
 
 | Season | Population | Pitches | Log loss ↓ | ROC AUC ↑ | Accuracy | Sensitivity | Specificity | Precision | F1 |
