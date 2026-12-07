@@ -1,58 +1,62 @@
-# SaberSeminar 2025
+# Considering Tunneling via Pitch-Specific Context
 
-Train pitch-level and plate-appearance models on MLB Statcast data, then estimate how a batter's swing probability changes when earlier pitches are included. The package writes one scored row per eligible pitch and aggregates the results by pitcher and pitch type.
+Does the path of an earlier pitch help explain whether a batter swings at the next pitch? This study compares five models of swing decisions within a plate appearance. Four additional models estimate contact, called strikes, collision efficiency, and launch angle.
 
-The methods guide describes the nine models, the eligible pitches for each outcome, the validation splits and the meaning of the reported probability changes. [Methods and output definitions](docs/methodology.md)
+Anthony Mui wrote the original research code from **June through August 2025**. He presented *Considering Tunneling via Pitch-Specific Context* at SaberSeminar on August 24, 2025. In December 2026, Mui used **Codex** to convert the research notebook into this Python repository. The package trains models, saves their parameters, scores another season, and produces reports.
 
-## Run the analysis
+## What the 2025 pitches showed
 
-Install the project in a Python 3.10+ virtual environment from the repository root.
+The program scored **752,683 pitches from 2,575 games**. All five swing models could score the same **558,809 pitches** with earlier eligible pitches in the plate appearance.
 
-```sh
-python -m pip install .
-```
+| Swing model | What it uses | Log loss ↓ | ROC AUC ↑ |
+| --- | --- | ---: | ---: |
+| Single-pitch LSTM | Current trajectory and batter stance | 0.4921 | 0.8402 |
+| Swing-history MLP | Current baseline, earlier swing probabilities, and earlier swing decisions | **0.4646** | **0.8574** |
+| Tunneling MLP | Current baseline, distances between trajectories, and earlier swing decisions | 0.4673 | 0.8561 |
 
-For a short run, use one day from each season and one training epoch per neural model.
+LSTM stands for long short-term memory network. MLP stands for multilayer perceptron.
 
-```sh
-saberseminar train --run-dir runs/example --pitch-dates 2024-06-10 2024-06-10 --history-dates 2023-06-10 2023-06-10 --epochs 1
-saberseminar score --run-dir runs/example --dates 2025-06-10 2025-06-10 --output-dir results/example
-```
+Lower log loss means the model assigned better probabilities to the recorded decisions. Higher ROC AUC means it ranked swings above takes more often.
 
-For the full study, omit the date and epoch overrides. Training uses 2024 for the single-pitch and trajectory-sequence models and 2023 for swing history and called strikes. Scoring defaults to 2025. This is a retrospective comparison. The history models use a baseline fitted on the later 2024 season. Full seasons require substantially more memory and training time. CUDA is selected automatically when available. Use `--device cpu` to select the CPU.
+Both history models improved on the single-pitch model. Swing history also beat the tunneling model by **0.00269** in log loss. The 95% interval for that advantage was **0.00229 to 0.00307** across resampled games. These results support the predictive value of earlier pitches. Testing whether a different pitch sequence causes a swing requires a separate study. [Full study, count comparisons, and training curves](reports/full-study/README.md)
 
-To use local Statcast exports, supply `--pitch-csv` and `--history-csv` during training and `--csv` during scoring. CSVs use Baseball Savant's column names, with one row per game, at-bat and pitch number. The 2024 training data must include bat tracking for collision efficiency. The 2023 history data can omit `bat_speed`. Supply whole plate appearances when possible because sequence models use earlier observed swing outcomes. Choose new run and output directories for each invocation. Score with a training run you trust because the saved scikit-learn forest uses joblib serialization.
+## Run a small study
 
-## Experiments
+Use Python 3.10 or later. Run these commands from the repository root in a virtual environment. The example downloads one day from each season and trains each neural model for one epoch.
 
-| Model | Inputs and target |
+1. Install the package.
+
+   ```sh
+   python -m pip install .
+   ```
+
+2. Train the nine models.
+
+   ```sh
+   saberseminar train --run-dir runs/example --pitch-dates 2024-06-10 2024-06-10 --history-dates 2023-06-10 2023-06-10 --epochs 1
+   ```
+
+3. Score the 2025 pitches with the saved models.
+
+   ```sh
+   saberseminar score --run-dir runs/example --dates 2025-06-10 2025-06-10 --output-dir results/example
+   ```
+
+4. Compare predictions with the recorded outcomes.
+
+   ```sh
+   python scripts/evaluate_study.py results/example/scored_pitches.csv results/example/evaluation
+   ```
+
+Use new training and scoring directories for each run. For the full study, omit the date options and the epoch override. Training then uses the 2024 and 2023 windows, and scoring uses the 2025 window.
+
+## Documentation
+
+| Read this | To answer this question |
 | --- | --- |
-| Single-pitch LSTMs | Sampled x position, z position and y velocity at 60 points, plus batter stance. Separate models estimate collision efficiency, launch angle, swing and contact. |
-| Hierarchical LSTM | Prior pitch trajectories, outcomes and stance predict a swing on the next pitch. |
-| Trajectory-difference MLP | Flattened differences from up to 15 prior trajectories, stance and the current trajectory predict swing. |
-| Swing-history MLP | Changes in baseline swing probability and prior observed swings adjust the current pitch's baseline. |
-| Tunneling MLP | Pairwise x/z trajectory distances over the first 36 sample points replace the probability differences in the swing-history model. |
-| Called-strike forest | Nine location, movement, zone and velocity measurements predict a called strike on a taken pitch. |
+| [Study report](reports/full-study/README.md) | Which models performed best on 2025 pitches? Did the result change with the ball-strike count? |
+| [Research methods](docs/methodology.md) | How does the program define a swing, reconstruct a pitch, and measure tunneling? |
+| [Program guide](docs/program-guide.md) | How do I use a local CSV, select a device, train, score, evaluate, or diagnose a failed run? |
+| [Output reference](docs/outputs.md) | Which file or column contains the prediction, metric, or checkpoint I need? |
 
-Both batted-ball regressions use observed collision efficiency below 0.3001. The contact classifier uses the study's five swing descriptions and labels fouls and balls in play as contact. Sequence validation holds out entire plate appearances. The two history MLPs select weights by validation ROC AUC. The other neural models use validation loss.
-
-## Results
-
-- `run.json`, `validation.csv` and the per-model metrics record the training inputs, settings and selected epochs. The run directory also contains the eight neural checkpoints and fitted forest.
-- `scored_pitches.csv` contains predictions and retrospective changes in swing and swinging-strike probability. The first eligible pitch of each appearance has no prior-trajectory prediction. The history MLPs can still score it using zero-padded history.
-- `grouped.csv` contains pitcher and pitch-type means and pitch counts. The correlation tables and scatterplot compare the swing-history model's change against inverse 30-step trajectory distance. The final tunneling model uses raw 36-step distance, reported separately.
-
-To compare all five swing models on the same held-out pitches and evaluate the four other outcomes, run the study report script on the scoring CSV.
-
-```sh
-python scripts/evaluate_study.py results/example/scored_pitches.csv results/example/evaluation
-```
-
-The script writes binary and regression metrics, calibration data and a calibration plot. It also compares predictions within each ball-strike count and directly measures the difference between the tunneling and swing-history models. For each swing model, it reports the paired log-loss improvement over the single-pitch model with a 95% interval from 1,000 game-level bootstrap samples.
-
-Run the regression tests from the project root.
-
-```sh
-python -m pip install -e ".[test]"
-python -m pytest
-```
+The public report contains aggregate results. A local run also produces the fitted models and one row per scored pitch.

@@ -1,49 +1,94 @@
-# How the study measures pitch tunneling
+# Research methods
 
-The study asks whether earlier pitches in a plate appearance help explain the batter’s swing decision on the current pitch. It compares five swing models against the swing recorded by Statcast. Collision efficiency, launch angle, contact and called strikes are separate outcomes.
+Anthony Mui’s presentation asks whether pitchers can change swing decisions through the sequence of pitches in a plate appearance. Two pitches can follow similar early paths and separate later. Baseball analysts call this effect **pitch tunneling**. The program tests whether information about earlier pitches improves the predicted probability of a swing.
 
-## Which pitches enter the models?
+## The original study and this run
 
-Each row is identified by game, at-bat and pitch number. The pipeline sorts on those fields, checks for duplicate keys and removes pitches missing the tracking measurements, description or batter stance required for a valid trajectory. Pitch-model training also requires release extension. Scoring requires release speed. A plate appearance’s history starts at its first **eligible** pitch, which can be later than its first recorded pitch. Baseball Savant documents the source fields. [Statcast CSV definitions](https://baseballsavant.mlb.com/csv-docs)
+In his August 24, 2025 presentation, Mui first estimated swing probability from the current pitch. He then added distances from earlier pitches and the batter’s earlier swing decisions. Slides 8–14 describe the trajectories, the two models, and the change in swing probability.
 
-| Outcome | Training population and definition |
+The presentation reported about 0.815 ROC AUC for the single-pitch model and 0.852 for the contextual model. Those numbers describe the original experiments. The repository report evaluates fitted checkpoints on a separate 2025 scoring population. [Full-study results](../reports/full-study/README.md)
+
+A pitch can serve different purposes at different counts. A pitcher average can hide those differences. The report therefore compares model performance within each ball-strike count. A pitch-level prediction difference describes the recorded sequence. Estimating what would happen after a different pitch choice requires a causal study.
+
+## Pitch trajectories
+
+Statcast supplies velocity and acceleration in three directions. It also supplies the horizontal and vertical coordinates where the pitch crosses the plate. The program uses constant-acceleration equations to reconstruct 60 samples, one foot apart. The distance grid extends from −10 through 49 relative to the 50-foot tracking reference.
+
+Each sample contains horizontal position, vertical position, and velocity toward the plate. A single-pitch model also receives the batter’s stance. These inputs describe the pitch after tracking. [Statcast field definitions](https://baseballsavant.mlb.com/csv-docs) · [Feature calculations](../saberseminar/pitch_features.py)
+
+The program sorts pitches by game, plate appearance, and pitch number. It starts each history with the first **eligible** pitch in an appearance. An excluded pitch can make this starting point later than the first recorded pitch.
+
+## Outcome definitions
+
+| Target | Eligible pitches | Positive label or regression target |
+| --- | --- | --- |
+| Swing | All eligible tracked pitches | Swinging strike, blocked swinging strike, foul, foul tip, ball in play, foul bunt, missed bunt, or bunt foul tip. Other descriptions receive zero. |
+| Contact | Swinging strike, blocked swinging strike, foul, foul tip, or ball in play | Foul and ball in play receive one. The other three descriptions receive zero, including foul tip. |
+| Collision efficiency | Observed efficiency below 0.3001 | (Exit velocity − estimated plate speed) / (bat speed + estimated plate speed). |
+| Launch angle | The collision-efficiency cohort with a measured launch angle | Launch angle in degrees. |
+| Called strike | Ball or called strike with all nine forest inputs present | Called strike receives one. Ball receives zero. |
+
+The code estimates plate speed from the velocity component toward the plate. It converts feet per second to miles per hour with a factor of 0.681818.
+
+## Model inputs and architecture
+
+A **long short-term memory network** (LSTM) processes a sequence in order. A **multilayer perceptron** (MLP) processes a fixed set of input values. A **checkpoint** stores a neural model’s weights from one training epoch.
+
+| Model | Inputs and architecture |
 | --- | --- |
-| Swing | All eligible pitches. Swing includes swinging strikes, blocked swinging strikes, fouls, foul tips, balls put in play, foul bunts, missed bunts and bunt foul tips. Other descriptions receive zero. |
-| Contact | Swinging strike, blocked swinging strike, foul, foul tip and ball put in play are the five eligible descriptions. Foul and ball put in play receive one. In this study, a foul tip receives zero. |
-| Collision efficiency | Rows with measured exit velocity and bat speed and a computed efficiency below 0.3001. The target is (exit velocity − estimated plate speed) / (bat speed + estimated plate speed). |
-| Launch angle | The same collision-efficiency cohort with a recorded launch angle, measured in degrees. |
-| Called strike | Takes labeled ball or called strike with all nine forest inputs present. The forest estimates the probability of a called strike conditional on a take. |
+| Four single-pitch LSTMs | Two LSTM layers process 60 samples. A linear layer combines the final state with stance. The regressors use 64 hidden units. The classifiers use 128 and dropout of 0.3 between layers. |
+| Hierarchical LSTM | A 64-unit LSTM encodes each earlier trajectory. The model adds prior swing, contact, collision efficiency, launch angle, and stance. A 128-unit LSTM processes the ordered history. |
+| Trajectory-difference MLP | The model subtracts up to 15 earlier trajectories from the current trajectory. It appends stance and the current trajectory, then pads the remaining inputs with zeros. |
+| Swing-history MLP | The inputs contain the current baseline swing probability and up to 15 pairs. Each pair contains a change from an earlier baseline probability and the earlier observed swing. |
+| Tunneling MLP | Each pair contains a 36-step trajectory distance and the earlier observed swing. The model also receives the current baseline swing probability. |
+| Called-strike forest | A random forest uses 200 trees with maximum depth 10. Its inputs describe plate location, movement, strike-zone limits, and initial velocity. |
 
-## How pitch history enters
+The three MLPs use hidden layers of 128 and 64 units, ReLU activations, and dropout of 0.2. The single-pitch classifiers return the probability of class one through softmax. The binary sequence models convert one output to a probability with a sigmoid function.
 
-The pipeline reconstructs 60 samples of horizontal position, vertical position and velocity toward the plate using the recorded velocity, acceleration and plate crossing location. The single-pitch models add batter stance to the trajectory representation. They use information recorded during the pitch. [Trajectory implementation](../saberseminar/pitch_features.py)
+The hierarchical model uses every earlier eligible pitch. It encodes missing collision efficiency or launch angle as −1. The two history MLPs place recent pitches first after left padding. On the first eligible pitch, both can score the baseline with zero history. The hierarchical and trajectory-difference models require a prior pitch. [Model definitions](../saberseminar/pitch_models.py)
 
-| Swing model | Information available to it |
+## Three distance measures
+
+For each pair of pitches, the code calculates the horizontal and vertical separation at each sample. It integrates that separation with the trapezoidal rule.
+
+| Output | Calculation over earlier eligible pitches |
 | --- | --- |
-| Single-pitch LSTM | Current trajectory and batter stance. This is the reference for changes in swing probability. |
-| Hierarchical LSTM | The sequence of earlier eligible trajectories, swing and contact labels, collision efficiencies, launch angles and stances. It predicts the next swing from that history. |
-| Trajectory-difference MLP | Current trajectory and stance, plus differences from the trajectories of up to 15 earlier eligible pitches. |
-| Swing-history MLP | Current single-pitch swing probability, differences from earlier baseline probabilities, and earlier observed swings. |
-| Tunneling MLP | Current single-pitch swing probability, pairwise trajectory distances to earlier pitches, and earlier observed swings. |
+| `mean_distance_30` | Mean of the pairwise distances over the first 30 samples. |
+| `inverse_distance_30` | Sum of the reciprocals of those 30-sample distances. The denominator includes 0.000001. |
+| `tunneling_score` | Sum of the pairwise distances over the first 36 samples. The tunneling MLP receives individual distances for up to 15 prior pitches. |
 
-For the tunneling MLP, each pairwise distance integrates the x/z separation across the first 36 trajectory samples. Up to 15 previous pitches enter the MLP. The exported `tunneling_score` sums distances to **all** earlier eligible pitches in the appearance, so it also varies with the amount of history. Two other columns describe the first 30 samples. `mean_distance_30` averages pairwise integrated distances and `inverse_distance_30` sums their reciprocals with a small stabilizing constant. A larger inverse score can reflect closer trajectories, more prior pitches, or both.
+All three summaries require an earlier eligible pitch. Large inverse-distance sums can reflect closer paths, more prior pitches, or both.
 
-## Training and evaluation
+## Seasons, training, and checkpoint selection
 
-The 2024 data fit the single-pitch models and the two models that directly encode prior trajectories. The 2023 data fit the called-strike forest and the two history MLPs. Those MLPs consume baseline swing probabilities produced by the 2024 model. The 2025 scoring data are held out from all fitting and checkpoint selection.
-
-Single-pitch models use an 80/20 pitch split. The called-strike forest uses an 80/20 split stratified by outcome. The two trajectory-sequence models hold out 25% of plate appearances, and the two history MLPs hold out 20%. The history MLPs select the checkpoint with the highest validation ROC AUC. The other neural models select the lowest validation loss. The hierarchical model can stop early after five epochs without improvement. [Training implementation](../saberseminar/training.py)
-
-First eligible pitches have no hierarchical or trajectory-difference prediction. A fair five-way comparison therefore uses only pitches scored by all five models. Log loss rewards assigning a high probability to the outcome that happened, and penalizes confident errors. Brier score measures squared probability error. Lower values are better for both. ROC AUC measures how often a swing receives a higher score than a take. A calibration plot compares predicted probabilities with observed swing rates.
-
-## Reading the exported effects
-
-| Column | Interpretation |
+| Season | Use |
 | --- | --- |
-| `history_diff` | Swing-history probability minus the single-pitch probability. |
-| `tunneled_diff` | Tunneling-model probability minus the single-pitch probability. A value of 0.04 means the model assigned four percentage points more swing probability. |
-| `swstr_diff` | Tunneling probability change multiplied by one minus modeled contact probability. |
-| `oswing`, `cs` | Products of the history model’s swing or take probability with the forest’s conditional ball or called-strike probability. |
-| `expected_launch_speed` | Predicted exit velocity computed from modeled collision efficiency, plate speed and the study’s fixed reference bat speed of 69.48 mph. |
+| 2024 | Fit four single-pitch models and both models that directly encode earlier trajectories. |
+| 2023 | Fit the two history MLPs and the called-strike forest. The MLPs consume baseline predictions from the 2024 swing model. |
+| 2025 | Score the selected models and evaluate predictions against recorded outcomes. |
 
-These differences compare model predictions on the same recorded pitch. A causal estimate of changing pitch order would require a design that accounts for why the pitcher selected that sequence. The correlation CSVs pair the 30-step inverse-distance score with the **swing-history** model’s adjustment. The overall table uses the absolute adjustment, while the pitcher and pitch-type table uses its signed value. [Scoring formulas](../saberseminar/reports.py)
+The experiment is retrospective. In particular, the baseline that supplies the 2023 history features learned from the later 2024 season.
+
+| Models | Validation split | Seed | Epoch limit | Batch size | Checkpoint criterion |
+| --- | --- | ---: | ---: | ---: | --- |
+| Collision efficiency / launch angle | 20% of pitches | 173 | 20 / 40 | 32 | Lowest mean squared error |
+| Swing / contact | 20% of pitches | 173 | 20 / 20 | 128 / 32 | Lowest cross-entropy loss |
+| Hierarchical / trajectory difference | 25% of plate appearances | 42 | 10 / 100 | 16 / 64 | Lowest binary cross-entropy loss |
+| Swing history / tunneling | 20% of plate appearances | 42 | 20 / 20 | 64 | Highest ROC AUC |
+| Called strike | 20% of takes, stratified by outcome | 42 | N/A | N/A | One forest fit |
+
+The neural models use Adam at a learning rate of 0.001, except for the hierarchical model. That model uses AdamW at 0.001 with weight decay of 0.0001. It accumulates gradients over four batches. It reduces the learning rate when validation loss stalls and stops after five epochs without improvement.
+
+Training selects checkpoints using the training-season validation splits. The program restores the selected weights before it supplies baseline predictions to another model. [Training loop](../saberseminar/training.py) · [Study definitions](../saberseminar/study.py)
+
+## Evaluation
+
+The five-way swing comparison includes pitches with predictions from all five models. It therefore excludes the first eligible pitch of each plate appearance. The separate outcome comparisons use the target populations in the table above.
+
+- **Log loss** penalizes confident errors. A lower value means better probability estimates under this measure.
+- **Brier score** is the mean squared difference between a predicted probability and the binary outcome. Lower is better.
+- **ROC AUC** measures how often a model ranks a positive outcome above a negative one. Higher is better.
+- **Calibration** compares mean predicted probability with observed frequency. A well-calibrated group with a 60% mean prediction has about 60% swings.
+- **RMSE** and **MAE** measure regression error in the target’s units. Both reward smaller errors. **R²** compares squared error with predicting the evaluation population’s mean.
+
+The evaluation script resamples whole games 1,000 times with seed 42. All models use the same game draws. It calculates percentile intervals for paired log-loss differences. The intervals describe variation across games with fixed weights. They exclude variation from fitting the models again. Count-specific rows give descriptive comparisons. [Evaluation script](../scripts/evaluate_study.py)
