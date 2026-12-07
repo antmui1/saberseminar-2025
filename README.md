@@ -4,6 +4,10 @@ Does the path of an earlier pitch help explain whether a batter swings at the ne
 
 Anthony Mui wrote the original research code from **June through August 2025**. He presented *Considering Tunneling via Pitch-Specific Context* at SaberSeminar on August 24, 2025. In December 2026, Mui used **Codex** to convert the research notebook into this Python repository. The package trains models, saves their parameters, scores another season, and produces reports.
 
+## Did the improvement carry over to 2026?
+
+Yes. On **566,810 comparable pitches**, the best swing model from 2025 reduced log loss by **6.53%** against the original swing-history MLP. Accuracy rose from **77.27% to 79.12%**. The model recognized 14,198 more takes and missed 3,686 more swings. The pooled distance model had the lowest 2026 log loss, with a narrow lead over the 2023-only fit. [2026 results for all 13 models, including sensitivity, specificity, and F1](reports/2026/README.md)
+
 ## What the 2025 pitches showed
 
 The program scored **752,683 pitches from 2,575 games**. All five swing models could score the same **558,809 pitches** with earlier eligible pitches in the plate appearance.
