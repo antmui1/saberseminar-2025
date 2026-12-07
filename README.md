@@ -38,9 +38,9 @@ Doubling the pooled fit from three to six training passes improved log loss to *
 
 At **20 pooled epochs**, the 2026 log loss reached **0.42790**. Validation selected weights at **32.27 epochs**, which scored **0.42719**. Training stopped at 38.01 epochs after validation gains fell below the chosen threshold. [Epoch comparison and validation curve](reports/trajectory-tokens/epoch-plateau/README.md)
 
-## Which pitchers drew unexpected chases and takes?
+## Which pitchers gain the most from the token model?
 
-Andrés Muñoz led 379 qualified pitchers in 2026 with **5.11 extra favorable decisions per 100 pitches**. The baseline accounts for the current trajectory, batter stance, and count. Edgardo Henriquez led the separate model comparison that measures the contribution of earlier pitch paths. [Pitcher rankings, method, and both seasons](reports/pitcher-tunneling/README.md)
+Subtract the single-pitch LSTM's swing probability from the token model's probability on each pitch. Kevin Kelly led 2026 in the overall increase at **+9.90 percentage points**. Brandyn Garcia led in predicted chases and takes on likely strikes at **+3.16 favorable decisions per 100 pitches**. [Pitcher rankings, method, and both seasons](reports/pitcher-tunneling/README.md)
 
 ## Run a small study
 
