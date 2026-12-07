@@ -6,6 +6,8 @@ Each fit uses the current pitch's trajectory token, stance, and pre-pitch count.
 
 ## Training budget
 
+A subsequent pooled run started its stopping checks at 20 epochs and continued to 38.01 epochs. Validation selected the checkpoint at 32.27 epochs. [20-epoch comparison and stopping rule](../epoch-plateau/README.md)
+
 An epoch is one pass through the training sample. Each optimizer update used 1,024 pitches. The same number of updates therefore covers more epochs in the smaller sample.
 
 | Training seasons | Training pitches | Passes at 6,144 updates | Passes at 12,288 updates | Selected update, original → extended | Best 2023 validation log loss, original → extended |

@@ -36,6 +36,8 @@ Each pitch, including the current pitch, supplies one trajectory token. The mode
 
 Doubling the pooled fit from three to six training passes improved log loss to **0.4302 in 2025** and **0.4321 in 2026**. On the 2026 comparison pitches, the longer fit also made **2,225 more correct predictions** at the same threshold. [Training curves and comparisons](reports/trajectory-tokens/longer-training/README.md)
 
+At **20 pooled epochs**, the 2026 log loss reached **0.42790**. Validation selected weights at **32.27 epochs**, which scored **0.42719**. Training stopped at 38.01 epochs after validation gains fell below the chosen threshold. [Epoch comparison and validation curve](reports/trajectory-tokens/epoch-plateau/README.md)
+
 ## Run a small study
 
 Use Python 3.10 or later. Run these commands from the repository root in a virtual environment. The example downloads one day from each season and trains each neural model for one epoch.
