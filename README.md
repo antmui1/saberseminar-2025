@@ -38,6 +38,10 @@ Doubling the pooled fit from three to six training passes improved log loss to *
 
 At **20 pooled epochs**, the 2026 log loss reached **0.42790**. Validation selected weights at **32.27 epochs**, which scored **0.42719**. Training stopped at 38.01 epochs after validation gains fell below the chosen threshold. [Epoch comparison and validation curve](reports/trajectory-tokens/epoch-plateau/README.md)
 
+## Which pitchers drew unexpected chases and takes?
+
+Andrés Muñoz led 379 qualified pitchers in 2026 with **5.11 extra favorable decisions per 100 pitches**. The baseline accounts for the current trajectory, batter stance, and count. Edgardo Henriquez led the separate model comparison that measures the contribution of earlier pitch paths. [Pitcher rankings, method, and both seasons](reports/pitcher-tunneling/README.md)
+
 ## Run a small study
 
 Use Python 3.10 or later. Run these commands from the repository root in a virtual environment. The example downloads one day from each season and trains each neural model for one epoch.
