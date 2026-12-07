@@ -48,7 +48,7 @@ To compare all five swing models on the same held-out pitches and evaluate the f
 python scripts/evaluate_study.py results/example/scored_pitches.csv results/example/evaluation
 ```
 
-The script writes binary and regression metrics, a calibration table and a calibration plot. For each swing model, it reports the paired log-loss improvement over the single-pitch model with a 95% interval from 1,000 game-level bootstrap samples.
+The script writes binary and regression metrics, calibration data and a calibration plot. It also compares predictions within each ball-strike count and directly measures the difference between the tunneling and swing-history models. For each swing model, it reports the paired log-loss improvement over the single-pitch model with a 95% interval from 1,000 game-level bootstrap samples.
 
 Run the regression tests from the project root.
 

@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
-from saberseminar.pitch_features import CONTACT_EVENTS, PITCH_KEY
 from sklearn.metrics import (
     brier_score_loss,
     log_loss,
@@ -14,6 +13,8 @@ from sklearn.metrics import (
     r2_score,
     roc_auc_score,
 )
+
+from saberseminar.pitch_features import CONTACT_EVENTS, PITCH_KEY
 
 SWING_MODELS = {
     "Single-pitch LSTM": "predicted_swing_prob",
@@ -55,11 +56,18 @@ def evaluate(scored_csv, output):
         return -np.where(observed == 1, np.log(prob), np.log1p(-prob))
 
     reference_loss = pitch_loss(common["predicted_swing_prob"].to_numpy())
+    count_keys = ["balls", "strikes"]
+    counts = common.groupby(count_keys).swing.agg(n="size", observed_swing_rate="mean")
+    losses = {}
     for model, column in SWING_MODELS.items():
         scores = common[column].to_numpy()
         if not np.logical_and(scores >= 0, scores <= 1).all():
             raise ValueError(f"Invalid swing probability for {model}")
-        delta = reference_loss - pitch_loss(scores)
+        losses[model] = pitch_loss(scores)
+        delta = reference_loss - losses[model]
+        counts[model] = (
+            common.assign(loss=losses[model]).groupby(count_keys).loss.mean()
+        )
         by_game = np.bincount(game_index, weights=delta)
         lo, hi = np.quantile(by_game[draws].sum(axis=1) / denominator, [0.025, 0.975])
         comparisons.append(
@@ -85,6 +93,28 @@ def evaluate(scored_csv, output):
         calibration.append(points.assign(model=model))
 
     output.mkdir(parents=True, exist_ok=True)
+    counts["tunnel_gain_vs_single_pitch"] = (
+        counts["Single-pitch LSTM"] - counts["Tunneling MLP"]
+    )
+    counts["tunnel_gain_vs_swing_history"] = (
+        counts["Swing-history MLP"] - counts["Tunneling MLP"]
+    )
+    counts.to_csv(output / "swing-by-count.csv")
+
+    tunnel_gain = losses["Swing-history MLP"] - losses["Tunneling MLP"]
+    game_gains = np.bincount(game_index, weights=tunnel_gain)
+    low, high = np.quantile(game_gains[draws].sum(axis=1) / denominator, [0.025, 0.975])
+    pd.DataFrame(
+        [
+            {
+                "n": len(common),
+                "games": len(games),
+                "tunnel_gain_vs_swing_history": tunnel_gain.mean(),
+                "gain_low": low,
+                "gain_high": high,
+            }
+        ]
+    ).to_csv(output / "tunnel-vs-history.csv", index=False)
     pd.DataFrame(comparisons).to_csv(output / "swing-comparison.csv", index=False)
     calibration = pd.concat(calibration, ignore_index=True)
     calibration.to_csv(output / "calibration.csv", index=False)
