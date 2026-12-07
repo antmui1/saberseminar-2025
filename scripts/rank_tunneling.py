@@ -1,4 +1,4 @@
-"""Rank pitchers by extra chases and takes on likely strikes per 100 pitches."""
+"""Rank pitchers by the change in predicted chases and takes from LSTM to token model."""
 
 import argparse
 import json
@@ -92,11 +92,16 @@ def decision_scores(pitches):
     baseline = expit(pitches.intercept + pitches.slope * pitch_logit(pitches[LSTM]))
     direction = np.where(likely_strike, -1, 1)
     excess = direction * (pitches.swing - baseline)
+    swing_delta = pitches[TOKEN] - pitches[LSTM]
     return pitches.assign(
         baseline=baseline,
         likely_strike=likely_strike,
         favorable=np.where(likely_strike, 1 - pitches.swing, pitches.swing),
         expected=np.where(likely_strike, 1 - baseline, baseline),
+        swing_delta=swing_delta,
+        predicted_gain=direction * swing_delta,
+        predicted_chase_gain=swing_delta.where(~likely_strike, 0),
+        predicted_take_gain=(-swing_delta).where(likely_strike, 0),
         observed_excess=excess,
         sequence_excess=direction * (pitches[TOKEN] - baseline),
         path_excess=direction * (pitches.paths - pitches.decisions),
@@ -110,6 +115,12 @@ def rank_pitchers(scores, min_pitches, min_games):
         player_name=("player_name", "first"),
         pitches=("swing", "size"),
         games=("game_pk", "nunique"),
+        lstm_swing_probability=(LSTM, "mean"),
+        token_swing_probability=(TOKEN, "mean"),
+        swing_delta_pp=("swing_delta", "mean"),
+        token_minus_lstm_per_100=("predicted_gain", "mean"),
+        predicted_chases_per_100=("predicted_chase_gain", "mean"),
+        predicted_strike_takes_per_100=("predicted_take_gain", "mean"),
         likely_strikes=("likely_strike", "sum"),
         favorable_decisions=("favorable", "sum"),
         expected_decisions=("expected", "sum"),
@@ -137,6 +148,10 @@ def rank_pitchers(scores, min_pitches, min_games):
         totals.pitches.ge(min_pitches) & totals.games.ge(min_games)
     ].copy()
     cols = [
+        "swing_delta_pp",
+        "token_minus_lstm_per_100",
+        "predicted_chases_per_100",
+        "predicted_strike_takes_per_100",
         "observed_per_100",
         "sequence_per_100",
         "earlier_paths_per_100",
@@ -146,8 +161,11 @@ def rank_pitchers(scores, min_pitches, min_games):
         "high_95",
     ]
     totals[cols] *= 100
+    totals["swing_delta_rank"] = totals.swing_delta_pp.rank(
+        method="min", ascending=False
+    ).astype(int)
     return totals.sort_values(
-        ["observed_per_100", "pitcher"], ascending=[False, True]
+        ["token_minus_lstm_per_100", "pitcher"], ascending=[False, True]
     ).reset_index()
 
 
@@ -233,6 +251,8 @@ def score_season(year, results_dir, snapshot, fits, manifest):
         "raw_lstm_log_loss": log_loss(scores.swing, scores[LSTM]),
         "adjusted_lstm_log_loss": log_loss(scores.swing, scores.baseline),
         "token_log_loss": log_loss(scores.swing, scores[TOKEN]),
+        "league_swing_delta_pp": 100 * scores.swing_delta.mean(),
+        "league_token_minus_lstm_per_100": 100 * scores.predicted_gain.mean(),
         "league_observed_per_100": 100 * scores.observed_excess.mean(),
         "league_sequence_per_100": 100 * scores.sequence_excess.mean(),
     }

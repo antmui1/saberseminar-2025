@@ -38,6 +38,32 @@ def test_observed_and_model_credit_have_the_pitchers_sign():
     assert rank_pitchers(scores, min_pitches=5, min_games=2).empty
 
 
+def test_rank_uses_the_two_unadjusted_predictions_and_reverses_strike_sign():
+    pitches = pd.DataFrame(
+        {
+            "pitcher": [1, 1, 2, 2],
+            "player_name": ["A", "A", "B", "B"],
+            "game_pk": [1, 2, 1, 2],
+            "swing": [0, 1, 1, 0],
+            STRIKE: [0.5, 0.9, 0.1, 0.8],
+            LSTM: [0.2, 0.8, 0.3, 0.7],
+            TOKEN: [0.35, 0.60, 0.50, 0.85],
+            "paths": 0.5,
+            "decisions": 0.5,
+            "intercept": 1.5,
+            "slope": 0.5,
+        }
+    )
+    ranked = rank_pitchers(decision_scores(pitches), 2, 2)
+    assert ranked.pitcher.tolist() == [1, 2]
+    assert ranked.swing_delta_rank.tolist() == [2, 1]
+    assert ranked.swing_delta_pp.tolist() == pytest.approx([-2.5, 17.5])
+    assert ranked.predicted_chases_per_100.tolist() == pytest.approx([7.5, 10])
+    assert ranked.predicted_strike_takes_per_100.tolist() == pytest.approx([10, -7.5])
+    assert ranked.token_minus_lstm_per_100.tolist() == pytest.approx([17.5, 2.5])
+    assert ranked.observed_per_100.iloc[0] < ranked.observed_per_100.iloc[1]
+
+
 def test_credit_requires_the_pitchers_own_prior_pitches_in_a_regular_game(tmp_path):
     snapshot = tmp_path / "games.csv"
     pd.DataFrame({"game_pk": [1, 2], "game_type": ["R", "S"]}).to_csv(
