@@ -2,6 +2,8 @@
 
 Train pitch-level and plate-appearance models on MLB Statcast data, then estimate how a batter's swing probability changes when earlier pitches are included. The package writes one scored row per eligible pitch and aggregates the results by pitcher and pitch type.
 
+The methods guide describes the nine models, the eligible pitches for each outcome, the validation splits and the meaning of the reported probability changes. [Methods and output definitions](docs/methodology.md)
+
 ## Run the analysis
 
 Install the project in a Python 3.10+ virtual environment from the repository root.
@@ -39,6 +41,14 @@ Both batted-ball regressions use observed collision efficiency below 0.3001. The
 - `run.json`, `validation.csv` and the per-model metrics record the training inputs, settings and selected epochs. The run directory also contains the eight neural checkpoints and fitted forest.
 - `scored_pitches.csv` contains predictions and retrospective changes in swing and swinging-strike probability. The first eligible pitch of each appearance has no prior-trajectory prediction. The history MLPs can still score it using zero-padded history.
 - `grouped.csv` contains pitcher and pitch-type means and pitch counts. The correlation tables and scatterplot compare the swing-history model's change against inverse 30-step trajectory distance. The final tunneling model uses raw 36-step distance, reported separately.
+
+To compare all five swing models on the same held-out pitches and evaluate the four other outcomes, run the study report script on the scoring CSV.
+
+```sh
+python scripts/evaluate_study.py results/example/scored_pitches.csv results/example/evaluation
+```
+
+The script writes binary and regression metrics, a calibration table and a calibration plot. For each swing model, it reports the paired log-loss improvement over the single-pitch model with a 95% interval from 1,000 game-level bootstrap samples.
 
 Run the regression tests from the project root.
 
