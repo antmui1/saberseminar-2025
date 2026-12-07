@@ -1,0 +1,47 @@
+{
+  "model_source_commit": "dfd3950a30675ccaa277af2213d17767a5bd4dc6",
+  "training": {
+    "code_sha256": "efdcad1578acef6d8279c0361d423681a7d4828f7166744b7dfb318ecf74e081",
+    "python": "3.12.10",
+    "format": 1,
+    "pitch_training": {
+      "csv": "statcast-2024.csv.gz",
+      "raw_rows": 760249,
+      "eligible_rows": 741838,
+      "pitch_data_sha256": "0e4eee8b36a562afcb7715c228d5959cd1dbd5988f0ccad72bf8f01e7900179f"
+    },
+    "history_training": {
+      "csv": "statcast-2023.csv.gz",
+      "raw_rows": 774038,
+      "eligible_rows": 754635,
+      "pitch_data_sha256": "53c516f703f867a85ec7a198c32629b87ff8fb5e0cd336e4c6fc11f93acda927"
+    },
+    "epochs": {
+      "collision_efficiency": 20,
+      "launch_angle": 40,
+      "swing": 20,
+      "contact": 20,
+      "hierarchical": 10,
+      "trajectory_difference": 100,
+      "swing_history": 20,
+      "tunnel_history": 20
+    },
+    "device": "cuda",
+    "pitch_seed": 173,
+    "sequence_seed": 42,
+    "packages": {
+      "numpy": "1.26.4",
+      "pandas": "2.3.2",
+      "scipy": "1.14.1",
+      "torch": "2.6.0+cu126",
+      "scikit-learn": "1.9.0",
+      "pybaseball": "2.2.7"
+    }
+  },
+  "scoring_input": {
+    "csv": "statcast-2025.csv.gz",
+    "raw_rows": 770795,
+    "eligible_rows": 752683,
+    "pitch_data_sha256": "a6897e34b7a0b5dd0e9e7725cc64bc97869f9ab7b6435c6e6c876fe233e5c537"
+  }
+}
