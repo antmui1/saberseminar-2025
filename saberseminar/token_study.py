@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import shutil
+from itertools import count
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,9 @@ from .pitch_tokens import (
     TokenBatches,
     encode_pitches,
 )
+
+PLATEAU_BLOCK = 12288
+PLATEAU_GAIN = 0.001
 
 
 def load_baseline(checkpoint, device):
@@ -68,15 +72,17 @@ def predict_rows(model, data, rows, variant, batch_size):
     return torch.cat(logits)
 
 
-def fit_one(variant, data, train, val, out, updates, batch_size):
+def fit_one(variant, data, train, val, out, updates, batch_size, epoch_checkpoint=None):
     torch.manual_seed(42)
     model = PitchTokenAttention(variant).to(data.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.0001)
     batches = shuffled_batches(train, batch_size, np.random.default_rng(42))
     best = float("inf")
     curve = []
+    block_bests = []
     val_targets = data.swings[torch.as_tensor(val, device=data.device)].cpu()
-    for step in range(1, updates + 1):
+    steps = count(1) if epoch_checkpoint is not None else range(1, updates + 1)
+    for step in steps:
         model.train()
         rows = next(batches)
         logits = model(*data.inputs(rows, variant))
@@ -85,7 +91,12 @@ def fit_one(variant, data, train, val, out, updates, batch_size):
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         optimizer.step()
-        if step % 512 == 0 or step == updates:
+        block_edge = (
+            epoch_checkpoint is not None
+            and step >= updates
+            and (step - updates) % PLATEAU_BLOCK == 0
+        )
+        if step % 512 == 0 or step == updates or block_edge:
             val_logits = predict_rows(model, data, val, variant, batch_size)
             val_loss = F.binary_cross_entropy_with_logits(
                 val_logits, val_targets
@@ -98,11 +109,25 @@ def fit_one(variant, data, train, val, out, updates, batch_size):
             if val_loss < best:
                 best, selected = val_loss, step
                 torch.save(model.state_dict(), out / f"{variant}.pth")
-            print(
-                f"{variant} {step}/{updates} validation log loss {val_loss:.5f}",
-                flush=True,
-            )
-    return {"training_pitches": len(train), "selected_update": selected}, curve
+            if epoch_checkpoint is None or step % 4096 == 0 or block_edge:
+                print(
+                    f"{variant} update {step}: validation loss {val_loss:.5f}, best {best:.5f}",
+                    flush=True,
+                )
+            if block_edge:
+                if step == updates:
+                    torch.save(model.state_dict(), epoch_checkpoint / f"{variant}.pth")
+                block_bests.append(best)
+                if len(block_bests) >= 3 and block_bests[-3] - best < PLATEAU_GAIN:
+                    break
+    summary = {
+        "training_pitches": len(train),
+        "selected_update": selected,
+        "completed_updates": step,
+    }
+    if epoch_checkpoint is not None:
+        summary["final_window_gain"] = block_bests[-3] - best
+    return summary, curve
 
 
 def train(args, device):
@@ -113,14 +138,19 @@ def train(args, device):
         raise ValueError(
             "Each extra season must be unique and precede the validation season."
         )
-    if min(args.updates, args.batch_size) < 1:
-        raise ValueError("The update count and batch size must be positive.")
+    epochs = getattr(args, "epochs", None)
+    adaptive = getattr(args, "until_marginal", False)
+    if adaptive and epochs is None:
+        raise ValueError("Supply --epochs to set the first marginal-gain checkpoint.")
+    if args.batch_size < 1 or any(
+        v is not None and v < 1 for v in (epochs, args.updates)
+    ):
+        raise ValueError("Epoch count, update count and batch size must be positive.")
     with new_directory(args.run_dir) as out:
         baseline = None
         manifest = {
             "validation_year": args.validation_year,
             "earlier_years": earlier,
-            "updates": args.updates,
             "batch_size": args.batch_size,
             "seed": 42,
             "device": str(device),
@@ -128,6 +158,17 @@ def train(args, device):
             "sources": {},
             "models": {},
         }
+        epoch_checkpoint = None
+        if adaptive:
+            epoch_checkpoint = out / f"epoch-{epochs}"
+            epoch_checkpoint.mkdir()
+            manifest["stopping_rule"] = {
+                "start_epochs": epochs,
+                "metric": "best_validation_log_loss",
+                "minimum_gain": PLATEAU_GAIN,
+                "check_every_updates": PLATEAU_BLOCK,
+                "window_updates": 2 * PLATEAU_BLOCK,
+            }
         if any(v in BASELINE_VARIANTS for v in args.variants):
             if args.baseline_run is None:
                 raise ValueError(
@@ -157,17 +198,53 @@ def train(args, device):
                 )
         end_anchor = len(seasons[0].swings)
         data = TokenBatches(seasons, device)
-        del seasons, season, baseline
+        del seasons, season
         pooled = np.concatenate(
             (anchor_train, np.arange(end_anchor, len(data.prior_counts)))
         )
+        updates = (
+            (epochs * len(pooled) + args.batch_size - 1) // args.batch_size
+            if epochs
+            else (args.updates or 6144)
+        )
+        manifest["updates"] = None if adaptive else updates
+        if epochs is not None:
+            manifest["requested_epochs"] = epochs
+        if adaptive:
+            manifest["stopping_rule"]["start_update"] = updates
+            initial_manifest = {
+                **manifest,
+                "updates": updates,
+                "models": {},
+                "checkpoint_selection": "epoch_boundary",
+            }
+            del initial_manifest["stopping_rule"]
+            if (out / "swing.pth").is_file():
+                shutil.copyfile(out / "swing.pth", epoch_checkpoint / "swing.pth")
         curves = []
         for variant in args.variants:
             summary, curve = fit_one(
-                variant, data, pooled, val, out, args.updates, args.batch_size
+                variant,
+                data,
+                pooled,
+                val,
+                out,
+                updates,
+                args.batch_size,
+                epoch_checkpoint,
             )
             manifest["models"][variant] = summary
             curves.extend({"model": variant, **row} for row in curve)
+            if adaptive:
+                initial_manifest["models"][variant] = {
+                    "training_pitches": len(pooled),
+                    "selected_update": updates,
+                    "completed_updates": updates,
+                }
+        if adaptive:
+            (epoch_checkpoint / "run.json").write_text(
+                json.dumps(initial_manifest, indent=2) + "\n", encoding="utf-8"
+            )
         pd.DataFrame(curves).to_csv(out / "validation.csv", index=False)
         (out / "run.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
@@ -216,7 +293,20 @@ def main():
     )
     training.add_argument("--validation-year", type=int, default=2023)
     training.add_argument("--earlier-years", type=int, nargs="*", default=[2021, 2022])
-    training.add_argument("--updates", type=int, default=6144)
+    budget = training.add_mutually_exclusive_group()
+    budget.add_argument(
+        "--updates", type=int, help="Fixed optimizer steps (default: 6144)."
+    )
+    budget.add_argument(
+        "--epochs",
+        type=int,
+        help="Passes through the training rows, rounded up to a full batch.",
+    )
+    training.add_argument(
+        "--until-marginal",
+        action="store_true",
+        help="Stop when 24,576 more updates reduce best validation loss by less than 0.001, checked every 12,288 updates.",
+    )
     training.add_argument(
         "--variants", choices=VARIANTS, nargs="+", default=BASELINE_VARIANTS
     )

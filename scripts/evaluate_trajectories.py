@@ -27,46 +27,76 @@ def grouped_validation(rows, groups, fraction):
 def evaluate(args):
     fits = {}
     receipt = {"checkpoints": {}, "sources": {}}
+    years_by_fit = ("2021-2023", "2023")
     runs = [
-        ("trajectory_context", args.runs_dir, ""),
-        ("trajectory_only", args.runs_dir, ""),
+        (variant, years, args.runs_dir / f"{variant.replace('_', '-')}-{years}", "")
+        for variant in ("trajectory_context", "trajectory_only")
+        for years in years_by_fit
     ]
     if args.longer_runs_dir:
-        runs.append(("trajectory_context", args.longer_runs_dir, "_longer"))
-    for variant, parent, suffix in runs:
-        for years in ("2021-2023", "2023"):
-            folder = parent / f"{variant.replace('_', '-')}-{years}"
-            manifest = json.loads((folder / "run.json").read_text())
-            if manifest["validation_year"] != 2023 or manifest["earlier_years"] != (
-                [2021, 2022] if years == "2021-2023" else []
+        runs.extend(
+            (
+                "trajectory_context",
+                years,
+                args.longer_runs_dir / f"trajectory-context-{years}",
+                "_longer",
+            )
+            for years in years_by_fit
+        )
+    if args.pooled_plateau_run:
+        folder = args.pooled_plateau_run
+        rule = json.loads((folder / "run.json").read_text())["stopping_rule"]
+        runs.extend(
+            [
+                (
+                    "trajectory_context",
+                    "2021-2023",
+                    folder / f"epoch-{rule['start_epochs']}",
+                    "_initial_epochs",
+                ),
+                ("trajectory_context", "2021-2023", folder, "_plateau"),
+            ]
+        )
+    for variant, years, folder, suffix in runs:
+        manifest = json.loads((folder / "run.json").read_text())
+        if manifest["validation_year"] != 2023 or manifest["earlier_years"] != (
+            [2021, 2022] if years == "2021-2023" else []
+        ):
+            raise ValueError(f"Unexpected training seasons in {folder}.")
+        name = f"{variant}_{years}"
+        if suffix:
+            original = fits[name][2]
+            completed = manifest["models"][variant].get(
+                "completed_updates", manifest["updates"]
+            )
+            original_completed = original["models"][variant].get(
+                "completed_updates", original["updates"]
+            )
+            if completed <= original_completed or any(
+                manifest[key] != original[key]
+                for key in (
+                    "batch_size",
+                    "seed",
+                    "sources",
+                    "validation_pitches",
+                    "validation_appearances",
+                )
             ):
-                raise ValueError(f"Unexpected training seasons in {folder}.")
-            name = f"{variant}_{years}"
-            if suffix:
-                original = fits[name][2]
-                if manifest["updates"] <= original["updates"] or any(
-                    manifest[key] != original[key]
-                    for key in (
-                        "batch_size",
-                        "seed",
-                        "sources",
-                        "validation_pitches",
-                        "validation_appearances",
-                    )
-                ):
-                    raise ValueError(
-                        f"Expected a larger update budget with matching data, batch size and seed in {folder}."
-                    )
-                name += suffix
-            fits[name] = (folder, variant, manifest)
-            receipt["checkpoints"][name] = {
-                **manifest["models"][variant],
-                "updates": manifest["updates"],
-                "batch_size": manifest["batch_size"],
-                "sha256": hashlib.sha256(
-                    (folder / f"{variant}.pth").read_bytes()
-                ).hexdigest(),
-            }
+                raise ValueError(
+                    f"Expected a larger update budget with matching data, batch size and seed in {folder}."
+                )
+            name += suffix
+        fits[name] = (folder, variant, manifest)
+        receipt["checkpoints"][name] = {
+            **manifest["models"][variant],
+            "updates": manifest["models"][variant].get(
+                "completed_updates", manifest["updates"]
+            ),
+            "batch_size": manifest["batch_size"],
+            "sha256": hashlib.sha256(
+                (folder / f"{variant}.pth").read_bytes()
+            ).hexdigest(),
+        }
 
     metrics, count_metrics, comparisons = [], [], []
     with new_directory(args.output_dir) as out:
@@ -177,6 +207,15 @@ def evaluate(args):
                         ("distance_control", "trajectory_context_2023_longer"),
                     ]
                 )
+            if args.pooled_plateau_run:
+                initial = "trajectory_context_2021-2023_initial_epochs"
+                final = "trajectory_context_2021-2023_plateau"
+                previous = "trajectory_context_2021-2023" + (
+                    "_longer" if args.longer_runs_dir else ""
+                )
+                pairs.extend([(previous, initial), (initial, final), (previous, final)])
+                if args.longer_runs_dir:
+                    pairs.append(("trajectory_context_2023_longer", initial))
             comparisons.append(
                 paired_comparisons(observed, benchmark, pairs).assign(year=year)
             )
@@ -209,6 +248,11 @@ if __name__ == "__main__":
         "--longer-runs-dir",
         type=Path,
         help="Also compare longer fits of both trajectory-context models.",
+    )
+    parser.add_argument(
+        "--pooled-plateau-run",
+        type=Path,
+        help="Evaluate the pooled epoch-boundary and validation-selected checkpoints.",
     )
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     parser.add_argument("--output-dir", type=Path, required=True)

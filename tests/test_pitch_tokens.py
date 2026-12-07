@@ -141,3 +141,45 @@ def test_train_and_reload_token_models(raw_pitches, tmp_path):
     assert not (args.run_dir / "swing.pth").exists()
     for name in args.variants:
         assert pd.read_csv(args.output_dir / "swing.csv.gz")[name].between(0, 1).all()
+
+
+def test_plateau_checks_start_at_requested_epoch(raw_pitches, tmp_path, monkeypatch):
+    torch.set_num_threads(1)
+    monkeypatch.setattr("saberseminar.token_study.PLATEAU_BLOCK", 2)
+    raw_pitches.assign(game_date="2023-06-10").to_csv(
+        tmp_path / "statcast-2023.csv.gz", index=False
+    )
+    args = Namespace(
+        input_dir=tmp_path,
+        run_dir=tmp_path / "plateau",
+        validation_year=2023,
+        earlier_years=[],
+        variants=["trajectory_context"],
+        epochs=2,
+        updates=None,
+        until_marginal=True,
+        batch_size=8,
+        year=2023,
+        output_dir=tmp_path / "scored",
+    )
+    # The first full window improves. The next window has constant loss.
+    margins = iter([0.0, 1.0, 1.0, 1.0])
+
+    def validation_logits(model, data, rows, variant, batch_size):
+        return (2 * data.swings[rows].cpu() - 1) * next(margins)
+
+    with monkeypatch.context() as patch:
+        patch.setattr("saberseminar.token_study.predict_rows", validation_logits)
+        train(args, torch.device("cpu"))
+    manifest = json.loads((args.run_dir / "run.json").read_text())
+    fit = manifest["models"]["trajectory_context"]
+    first = (2 * fit["training_pitches"] + 7) // 8
+    assert manifest["stopping_rule"]["start_update"] == first
+    assert fit["completed_updates"] == first + 6
+    assert fit["selected_update"] == first + 2
+    assert fit["final_window_gain"] == 0
+    args.run_dir /= "epoch-2"
+    boundary = json.loads((args.run_dir / "run.json").read_text())
+    assert boundary["models"]["trajectory_context"]["selected_update"] == first
+    score(args, torch.device("cpu"))
+    assert len(pd.read_csv(args.output_dir / "swing.csv.gz")) == len(raw_pitches)
