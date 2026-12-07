@@ -1,6 +1,6 @@
 # Which pitchers gained the most from token-model swing predictions?
 
-Brandyn Garcia led 2026 with **3.16 more predicted chases and strike takes per 100 pitches** when the token model replaced the single-pitch LSTM. Brendon Little led 2025 at **+3.14**. Kevin Kelly led 2026 in the raw swing-probability difference at **+9.90 percentage points**. The leaderboard requires at least 500 eligible regular-season pitches across 10 games. [Download both seasons](leaderboard.csv)
+Tanner Scott led 2026 with **2.62 more predicted chases and strike takes per 100 pitches**, weighted by the probability of each call. Brendon Little led 2025 at **+3.08**. Kevin Kelly led 2026 in the raw swing-probability difference at **+9.90 percentage points**. The leaderboard requires at least 500 eligible regular-season pitches across 10 games. [Download both seasons](leaderboard.csv)
 
 ## 2026 leaders
 
@@ -8,13 +8,15 @@ Each difference compares the two model predictions on the same pitches. The chas
 
 | Pitcher | Pitches | Swing probability change (points) | Predicted chase gain per 100 | Predicted strike-take gain per 100 | Favorable total per 100 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Brandyn Garcia | 507 | −2.65 | +0.26 | +2.90 | **+3.16** |
-| Tanner Scott | 715 | +1.73 | +2.33 | +0.59 | **+2.92** |
-| Parker Messick | 2,197 | +1.68 | +2.04 | +0.36 | **+2.40** |
-| Jack Dreyer | 774 | +0.88 | +1.56 | +0.68 | **+2.24** |
-| Shane Drohan | 1,468 | +3.36 | +2.58 | −0.78 | **+1.80** |
+| Tanner Scott | 715 | +1.73 | +2.18 | +0.44 | **+2.62** |
+| Brandyn Garcia | 507 | −2.65 | −0.18 | +2.47 | **+2.29** |
+| Parker Messick | 2,197 | +1.68 | +1.92 | +0.24 | **+2.15** |
+| Jack Dreyer | 774 | +0.88 | +1.39 | +0.50 | **+1.89** |
+| José Alvarado | 851 | +4.65 | +3.25 | −1.40 | **+1.85** |
 
-The token model predicted fewer swings overall for Garcia. Most of that decrease came on likely strikes, where a take favors the pitcher under this definition. For Scott, most of the gain came from predicted chases.
+Scott gained most from predicted chases. Garcia gained from predicted strike takes. On chases alone, Kirby Yates led all 379 pitchers at **+4.19 per 100**. [2026 chase rankings](chase-rankings-2026.csv)
+
+Paul Sewald led the 47 qualified unsigned free agents on December 7, 2026, at **+3.41 weighted chases per 100**. Alvarado ranked second at **+3.25** and led that group in combined gain. The dated table ranks the unsigned pitchers by the same chase score and includes their league-wide ranks. [Free-agent rankings](unsigned-free-agents-2026-12-07.csv) · [MLB free-agent tracker](https://www.mlb.com/news/mlb-free-agents-2026-2027)
 
 ## Subtract the two probabilities
 
@@ -22,13 +24,21 @@ For each pitch, compute **D = token swing probability − single-pitch LSTM swin
 
 For the **raw swing difference**, average D over the pitcher's pitches and multiply by 100. The CSV gives this percentage-point difference in `swing_delta_pp` and its rank in `swing_delta_rank`. Kelly's +9.90 means the token model predicted about ten more swings per 100 pitches overall.
 
-For the **pitcher ranking**, average +D on likely balls and −D on likely strikes across all eligible pitches, then multiply by 100. The CSV gives this score in `token_minus_lstm_per_100` and its rank in `rank`. The called-strike model defines a likely strike as a pitch with greater than a 50% chance of a called strike if taken. The sign gives credit for more predicted swings on likely balls and more predicted takes on likely strikes.
+Let **S** be the called-strike model's probability of a strike if the batter takes. The probability of a ball if taken is **1 − S**. Use both probabilities on every pitch.
 
-For example, suppose the LSTM gives a likely ball a 20% swing probability and the token model gives it 32%. That pitch contributes +0.12 expected chases. On a likely strike, a drop from 67% to 54% swing probability contributes +0.13 expected takes. The current batter's actual decision enters neither calculation. The difference between models includes count, training, and architecture as well as pitch history.
+| Measure | Contribution from one pitch | Rank column |
+| --- | --- | --- |
+| Predicted chase gain | (1 − S) × D | `chase_rank` |
+| Predicted strike-take gain | −S × D | |
+| Combined gain | (1 − 2S) × D | `rank` |
+
+Average each contribution over all eligible pitches and multiply by 100. The combined score appears in `token_minus_lstm_per_100`. The columns `expected_strikes` and `expected_balls` sum the strike and ball probabilities over those same pitches.
+
+For example, suppose the LSTM predicts a 20% chance of a swing and the token model predicts 30%. On a pitch with an 80% chance of a ball, that change adds 0.08 expected chases and subtracts 0.02 expected strike takes. The net gain is 0.06. On a 50/50 pitch, the two contributions cancel in the combined score. The difference between models includes count, training, and architecture as well as pitch history.
 
 ## Supporting comparisons
 
-The CSV retains three supporting measures from the original analysis.
+The three supporting measures use the same probability weights. The observed measure credits an actual swing with the probability of a ball and a take with the probability of a strike. Its favorable-decision total can therefore be fractional.
 
 | CSV column | Question it answers |
 | --- | --- |
@@ -38,7 +48,7 @@ The CSV retains three supporting measures from the original analysis.
 
 The earlier-path comparison uses the separately trained pooled `paths` and `decisions` models from the same training budget. [Earlier-path comparison](../pitch-tokens/README.md)
 
-Andrés Muñoz led the observed comparison in 2026 at +5.11 per 100. He ranked 61st (+0.25) on the direct token-minus-LSTM pitcher ranking. Edgardo Henriquez led the earlier-path comparison at +0.93 per 100.
+Andrés Muñoz led the weighted observed comparison in 2026 at +4.60 per 100. He ranked 58th (+0.56) on the direct token-minus-LSTM pitcher ranking and led the earlier-path comparison at +0.90.
 
 ## Validation and eligibility
 
@@ -49,7 +59,7 @@ The count adjustment uses logistic regression on the log odds from the frozen LS
 | 2025 | 525,234 | 388 | 0.4932 | 0.4531 | 0.4238 |
 | 2026 | 528,517 | 379 | 0.4988 | 0.4572 | 0.4278 |
 
-Lower log loss indicates better swing probabilities. The token model increased mean swing probability by 3.82 points in 2025 and 3.54 in 2026 across eligible pitches. Its league-wide favorable totals were −1.31 and −0.99 per 100, respectively. League means can differ from zero because the calculation directly subtracts two fitted predictions. [Season diagnostics](validation.csv)
+Lower log loss indicates better swing probabilities. The token model increased mean swing probability by 3.82 points in 2025 and 3.54 in 2026 across eligible pitches. Its league-wide weighted favorable totals were −0.76 and −0.48 per 100, respectively. League means can differ from zero because the calculation directly subtracts two fitted predictions. [Season diagnostics](validation.csv)
 
 Among the 245 pitchers who qualified in both seasons, the year-to-year Spearman rank correlation was **0.70** for the favorable total and **0.75** for the raw swing difference.
 

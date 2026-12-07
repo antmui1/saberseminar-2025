@@ -40,7 +40,7 @@ At **20 pooled epochs**, the 2026 log loss reached **0.42790**. Validation selec
 
 ## Which pitchers gain the most from the token model?
 
-Subtract the single-pitch LSTM's swing probability from the token model's probability on each pitch. Kevin Kelly led 2026 in the overall increase at **+9.90 percentage points**. Brandyn Garcia led in predicted chases and takes on likely strikes at **+3.16 favorable decisions per 100 pitches**. [Pitcher rankings, method, and both seasons](reports/pitcher-tunneling/README.md)
+Subtract the single-pitch LSTM's swing probability from the token model's probability on each pitch. Weight the change in chases by the chance of a ball and the change in takes by the chance of a called strike. Kirby Yates led 2026 in chase gain at **+4.19 per 100 pitches**. Tanner Scott led in combined chase and strike-take gain at **+2.62 per 100**. [Pitcher rankings, free agents, and calculation](reports/pitcher-tunneling/README.md)
 
 ## Run a small study
 
