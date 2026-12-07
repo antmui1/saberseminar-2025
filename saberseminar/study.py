@@ -151,3 +151,48 @@ def fit_called_strikes(pitches):
         zero_division=0,
     )
     return model, pd.DataFrame(report).T
+
+
+def score_pitches(
+    pitches, paths, pitch_models, prior_models, history_models, strike_model
+):
+    scored = pitches.copy()
+    loader = DataLoader(TensorDataset(*pitch_inputs(pitches, paths)), batch_size=512)
+    for target, column in PITCH_TARGETS.items():
+        task = "classification" if target in ("swing", "contact") else "regression"
+        scored[column] = predict(pitch_models[target], loader, task)
+
+    prior = PriorPitches(pitches, paths)
+    for name, collate in [
+        ("trajectory_difference", difference_batch),
+        ("hierarchical", hierarchical_batch),
+    ]:
+        column = f"predicted_swing_prob_{name}"
+        scored[column] = np.nan
+        batches = DataLoader(prior, batch_size=64, collate_fn=collate)
+        scored.loc[scored.index[prior.rows], column] = predict(
+            prior_models[name],
+            (batch[:-1] for batch in batches),
+            "binary",
+        )
+    prob, tunnel, distances = history_features(
+        pitches, paths, scored.predicted_swing_prob
+    )
+    scored[distances.columns] = distances
+    for name, column, features in [
+        ("swing_history", "predicted_swing_prob_mlp", prob),
+        ("tunnel_history", "predicted_swing_prob_tunnel", tunnel),
+    ]:
+        scored[column] = predict(
+            history_models[name],
+            DataLoader(TensorDataset(torch.from_numpy(features)), batch_size=512),
+            "binary",
+        )
+
+    valid = scored[STRIKE_FEATURES].notna().all(axis=1)
+    scored["predicted_ball_strike"] = np.nan
+    if valid.any():
+        scored.loc[valid, "predicted_ball_strike"] = strike_model.predict_proba(
+            scored.loc[valid, STRIKE_FEATURES]
+        )[:, 1]
+    return scored
